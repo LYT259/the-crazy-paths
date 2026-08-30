@@ -31,6 +31,7 @@ import { loadActive, saveActive, loadTargets, saveTargets, MAX_ROBOTS, type Robo
 import { useUnitPref, FT_M } from './unitPref';
 import { useResolvedTheme } from './themePref';
 import { useDryTest } from './dryTest';
+import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon } from './NavIcons';
 // exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
 
 const RAD2DEG = 180 / Math.PI;
@@ -65,14 +66,23 @@ function RobotMarker({
   const fw = DEFAULT_FOOTPRINT.widthM / 2;
   const fl = DEFAULT_FOOTPRINT.lengthM / 2;
   const headingDeg = -headingRad * RAD2DEG;
+  // MK5i Swerve 框架底盘（2026-08-30 用户指令:无中间部分,只留四边框架 + 四角轮组）
+  const pod = 0.17;                       // 轮组边长(米)
+  const podX = fl - pod / 2 - 0.04;       // 轮组中心:贴前后梁
+  const podY = fw - pod / 2 - 0.04;       // 贴左右梁
   return (
-    <g className={`robot-layer ${live ? '' : 'idle'} ${dim ? 'dimmed' : ''} ${ghost ? 'replay-ghost' : ''}`}>
+    <g className={`robot-layer robot-${(index % 6) + 1} ${live ? '' : 'idle'} ${dim ? 'dimmed' : ''} ${ghost ? 'replay-ghost' : ''}`}>
       {trail && !ghost && trail.length > 1 && (
         <polyline points={trail.map((p) => toScreen(p.x, p.y)).join(' ')} className="trail" />
       )}
       <g transform={`translate(${x} ${-y}) rotate(${headingDeg})`}>
-        {/* 车体：长轴沿局部 +x（rotate 后 +x 即航向方向） */}
-        <rect x={-fl} y={-fw} width={fl * 2} height={fw * 2} rx={0.05} className="robot-body" />
+        {/* 四边框架(描边不填充,长轴沿局部 +x 即航向) */}
+        <rect x={-fl} y={-fw} width={fl * 2} height={fw * 2} rx={0.04} className="robot-body" />
+        {/* 四角 swerve 轮组 */}
+        {([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([sx, sy]) => (
+          <rect key={`${sx}${sy}`} x={sx * podX - pod / 2} y={sy * podY - pod / 2}
+            width={pod} height={pod} rx={0.02} className="robot-pod" />
+        ))}
         {/* 航向指示：车头短线（局部 +x 端） */}
         <line x1={fl} y1={0} x2={fl + 0.3} y2={0} className="heading" />
       </g>
@@ -661,80 +671,74 @@ export function App() {
 
   return (
     <main className="app">
-      {/* 左侧导航栏（§1c:场地入口移编辑器;§4:nav 不再挂窗口拖拽——壳内 startDragging 疑似吞点击,
-          窗口拖拽只留 header 空白区） */}
-      <nav className="rail" aria-label="primary">
-        <button
-          className={`rail-btn ${view === 'perform' && !editMode ? 'on' : ''}`}
-          aria-label={S.rvPerform}
-          title={S.appName}
-          onClick={() => {
-            setView('perform');
-            if (editMode) { setEditMode(false); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }
-          }}
-        >
-          <span className="rail-icon">🎪</span>
-          <span className="rail-label">{S.rvPerform}</span>
-        </button>
-        {!replayActive && !showMode && (
-          <button
-            className={`rail-btn edit-mode-btn ${editMode ? 'on' : ''}`}
-            aria-label={editMode ? S.exitEdit : S.pathEdit}
-            disabled={show.phase !== 'idle'}
-            title={show.phase !== 'idle' ? S.tNoEditDuringShow : S.tPathEditor}
-            onClick={() => { setEditMode(!editMode); setView('perform'); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }}
-          >
-            <span className="rail-icon">✏️</span>
-            <span className="rail-label">{S.rvEdit}</span>
-          </button>
-        )}
-        <div className="rail-sep" />
-        {/* 机器视图入口（§1d-2:连接机器并查看机器状态） */}
-        <button
-          className={`rail-btn ${view === 'robots' && !editMode ? 'on' : ''}`}
-          aria-label={S.rvRobots}
-          title={S.rmTitle}
-          onClick={() => setView('robots')}
-        >
-          <span className="rail-icon">🤖</span>
-          <span className="rail-label">{S.rvRobots}</span>
-        </button>
-        <div className="rail-sep" />
-        <button
-          className="rail-btn"
-          aria-label={S.replayLog}
-          title={S.replayLog}
-          disabled={show.phase !== 'idle'}
-          onClick={() => void openReplayFile()}
-        >
-          <span className="rail-icon">📼</span>
-          <span className="rail-label">回放</span>
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".jsonl,.txt,application/jsonl,text/plain"
-          style={{ display: 'none' }}
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            replay.loadText(await f.text());
-            e.target.value = '';
-          }}
-        />
-        <button
-          className={`rail-btn preflight-btn ${preflightOpen ? 'on' : ''}`}
-          aria-label={S.pfButton}
-          title={S.pfTitle}
-          onClick={() => setPreflightOpen((v) => !v)}
-        >
-          <span className="rail-icon">🔍</span>
-          <span className="rail-label">预检</span>
-        </button>
-        <div className="rail-spacer" />
-      </nav>
       <div className="app-col">
+      {/* 顶部导航（2026-08-30 用户指令:横条置顶、CC Switch 式、纯自绘图标无文字。
+          在 header 拖拽区内——dragWindow 已过滤 button,点击不会被 startDragging 吞掉） */}
       <header onPointerDown={dragWindow}>
+        <nav className="rail" aria-label="primary">
+          <button
+            className={`rail-btn ${view === 'perform' && !editMode ? 'on' : ''}`}
+            aria-label={S.rvPerform}
+            title={S.appName}
+            onClick={() => {
+              setView('perform');
+              if (editMode) { setEditMode(false); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }
+            }}
+          >
+            <PerformIcon />
+          </button>
+          {!replayActive && !showMode && (
+            <button
+              className={`rail-btn edit-mode-btn ${editMode ? 'on' : ''}`}
+              aria-label={editMode ? S.exitEdit : S.pathEdit}
+              disabled={show.phase !== 'idle'}
+              title={show.phase !== 'idle' ? S.tNoEditDuringShow : S.tPathEditor}
+              onClick={() => { setEditMode(!editMode); setView('perform'); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }}
+            >
+              <EditIcon />
+            </button>
+          )}
+          <div className="rail-sep" />
+          {/* 机器视图入口（§1d-2:连接机器并查看机器状态） */}
+          <button
+            className={`rail-btn ${view === 'robots' && !editMode ? 'on' : ''}`}
+            aria-label={S.rvRobots}
+            title={S.rmTitle}
+            onClick={() => setView('robots')}
+          >
+            <RobotsIcon />
+          </button>
+          <div className="rail-sep" />
+          <button
+            className="rail-btn"
+            aria-label={S.replayLog}
+            title={S.replayLog}
+            disabled={show.phase !== 'idle'}
+            onClick={() => void openReplayFile()}
+          >
+            <ReplayIcon />
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".jsonl,.txt,application/jsonl,text/plain"
+            style={{ display: 'none' }}
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              replay.loadText(await f.text());
+              e.target.value = '';
+            }}
+          />
+          <button
+            className={`rail-btn preflight-btn ${preflightOpen ? 'on' : ''}`}
+            aria-label={S.pfButton}
+            title={S.pfTitle}
+            onClick={() => setPreflightOpen((v) => !v)}
+          >
+            <PreflightIcon />
+          </button>
+        </nav>
         {/* 标题文字已删（§1b）——窗口本身就是标识;红绿灯悬于此区左端(tauri x=76 对齐下方 2D 左缘) */}
         {replayActive ? (
           <span className="badge">{S.replayMode}</span>

@@ -40,13 +40,31 @@ function box(sx, sy, sz, ox, oy, oz) {
   return { positions, normals, indices };
 }
 
-// 底盘（0.9 长 × 0.5 高 × 0.8 宽,底面离地 0.12）+ 4 轮（0.16×0.24×0.24,四角）
-const BODY = box(0.9, 0.5, 0.8, 0, 0.37, 0);
-const WHEEL_OFF = [[0.3, 0.12, 0.46], [0.3, 0.12, -0.46], [-0.3, 0.12, 0.46], [-0.3, 0.12, -0.46]];
-const WHEELS = WHEEL_OFF.map(([ox, oy, oz]) => box(0.24, 0.24, 0.16, ox, oy, oz));
+// MK5i Swerve 框架底盘（2026-08-30 用户指令:无中间部分——四根梁 + 四角轮组,中空）。
+// 长轴 +x=0.9 / 宽 0.8(与 DEFAULT_FOOTPRINT 一致);梁高 0.09、梁厚 0.07。
+const FRAME_L = 0.9, FRAME_W = 0.8, RAIL_H = 0.09, RAIL_T = 0.07, RAIL_Y = 0.30;
+const SIDE_Z = FRAME_W / 2 - RAIL_T / 2;
+const END_X = FRAME_L / 2 - RAIL_T / 2;
+const RAILS = [
+  box(FRAME_L, RAIL_H, RAIL_T, 0, RAIL_Y, SIDE_Z),                // 右梁(沿 x)
+  box(FRAME_L, RAIL_H, RAIL_T, 0, RAIL_Y, -SIDE_Z),               // 左梁
+  box(RAIL_T, RAIL_H, FRAME_W - RAIL_T * 2, END_X, RAIL_Y, 0),    // 前梁(沿 z)
+  box(RAIL_T, RAIL_H, FRAME_W - RAIL_T * 2, -END_X, RAIL_Y, 0),   // 后梁
+];
+// 四角 swerve 轮组:近地、上端与梁搭接
+const POD = 0.26, POD_H = 0.22, POD_Y = 0.15;
+const POD_OFF = [
+  [END_X - 0.03, POD_Y, SIDE_Z - 0.03], [END_X - 0.03, POD_Y, -SIDE_Z + 0.03],
+  [-END_X + 0.03, POD_Y, SIDE_Z - 0.03], [-END_X + 0.03, POD_Y, -SIDE_Z + 0.03],
+];
+const PODS = POD_OFF.map(([ox, oy, oz]) => box(POD, POD_H, POD, ox, oy, oz));
 
 // ---- 组装 buffer：每个 mesh 三个 accessor（positions/normals/indices）----
-const meshes = [{ name: 'Body', geom: BODY }, ...WHEELS.map((geom, i) => ({ name: `Wheel${i + 1}`, geom }))];
+// mat: 'body'=RobotBody 材质(运行时按机器人色着色), 'wheel'=深灰
+const meshes = [
+  ...RAILS.map((geom, i) => ({ name: `Rail${i + 1}`, geom, mat: 'body' })),
+  ...PODS.map((geom, i) => ({ name: `Pod${i + 1}`, geom, mat: 'wheel' })),
+];
 const bin = [];
 const bufferViews = [];
 const accessors = [];
@@ -105,7 +123,7 @@ const gltf = {
   scene: 0,
   scenes: [{ nodes: meshes.map((_, i) => i) }],
   nodes: meshes.map((m, i) => ({ mesh: i, name: m.name })),
-  meshes: meshes.map((m, i) => ({ primitives: [{ attributes: { POSITION: m.accessors[0], NORMAL: m.accessors[1] }, indices: m.accessors[2], material: m.name === 'Body' ? 0 : 1 }], name: m.name })),
+  meshes: meshes.map((m, i) => ({ primitives: [{ attributes: { POSITION: m.accessors[0], NORMAL: m.accessors[1] }, indices: m.accessors[2], material: m.mat === 'body' ? 0 : 1 }], name: m.name })),
   materials: [
     { name: 'RobotBody', pbrMetallicRoughness: { baseColorFactor: [0.47, 0.71, 1, 1], metallicFactor: 0.2, roughnessFactor: 0.6 } },
     { name: 'Wheel', pbrMetallicRoughness: { baseColorFactor: [0.12, 0.13, 0.16, 1], metallicFactor: 0.1, roughnessFactor: 0.9 } },
