@@ -379,6 +379,41 @@ button:disabled {
   margin-top: 8px;
 }
 
+/* 编辑器一屏化（2026-08-30 用户指令:不管屏幕多大都不允许竖向滚动,一眼看到全部）:
+   app-col 禁竖滚改 flex 列,画布吃剩余高度(SVG viewBox 等比缩放),时间线/工具条固定 */
+.app-col.editor-fit {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-col.editor-fit > * {
+  flex: none;
+}
+
+.app-col.editor-fit > .stage-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 4px;
+}
+
+/* stage-wrap 内是 画布+时间线+工具条 三件套——绝对定位只落在画布容器上,不盖工具条 */
+.app-col.editor-fit .editor-canvas-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.app-col.editor-fit .editor-canvas-wrap svg.stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
 .stage {
   display: block;
   margin: 0 auto;

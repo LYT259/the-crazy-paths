@@ -670,7 +670,8 @@ export function App() {
 
   return (
     <main className="app">
-      <div className="app-col">
+      {/* editor-fit（2026-08-30 用户指令）:编辑器页任何窗口尺寸都不竖向滚动,一屏尽收 */}
+      <div className={`app-col ${editMode && !replayActive ? 'editor-fit' : ''}`}>
       {/* 顶部导航（2026-08-30 用户指令:横条置顶、CC Switch 式、纯自绘图标无文字。
           在 header 拖拽区内——dragWindow 已过滤 button,点击不会被 startDragging 吞掉） */}
       <header onPointerDown={dragWindow}>
@@ -1159,16 +1160,19 @@ export function App() {
 
       {editMode && !replayActive ? (
         <section className="stage-wrap">
-          <EditorCanvas
-            editor={editor}
-            running={show.phase !== 'idle'}
-            map={fieldMap.map}
-            unit={unit}
-            ghosts={previewGhosts}
-            obstacles={editor.obstacles}
-            obstacleMode={obstacleMode}
-            onToggleObstacle={editor.toggleObstacle}
-          />
+          {/* 画布专属容器（一屏化布局:画布吃剩余高度,时间线/工具条在画布下方而非被画布覆盖） */}
+          <div className="editor-canvas-wrap">
+            <EditorCanvas
+              editor={editor}
+              running={show.phase !== 'idle'}
+              map={fieldMap.map}
+              unit={unit}
+              ghosts={previewGhosts}
+              obstacles={editor.obstacles}
+              obstacleMode={obstacleMode}
+              onToggleObstacle={editor.toggleObstacle}
+            />
+          </div>
           <ShowTimeline
             editor={editor}
             playheadTShowUs={editMode ? preview.tS * 1e6 : undefined}
