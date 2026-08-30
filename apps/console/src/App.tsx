@@ -296,7 +296,8 @@ export function App() {
         return;
       }
       if (e.key !== 'Escape') return;
-      if (document.querySelector('.prefs-overlay')) return;
+      // Esc 分层:配置弹层 > composer 加号菜单 > 关面板——下层菜单开着时面板不动
+      if (document.querySelector('.prefs-overlay, .ai-plus-menu')) return;
       setZoomed(false);
       setAiOpen(false);
     };

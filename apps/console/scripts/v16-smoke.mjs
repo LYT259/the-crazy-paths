@@ -47,7 +47,8 @@ ok(`Choreo 导出（${d.suggestedFilename()}）`, /\.traj$/.test(d.suggestedFile
 // ---- 3. 智能体配置（§2c:⚙ 弹层——供应商/密钥在里面） ----
 await page.locator('header .ai-open-btn').click();
 await page.locator('.ai-drawer').waitFor();
-ok('智能体侧栏打开(改名)', (await page.locator('.ai-panel-head b').textContent()).includes('智能体'));
+ok('智能体侧栏打开(无标题栏)', (await page.locator('.ai-panel-head b').count()) === 0
+  && (await page.locator('.ai-cfg-btn').count()) === 1);
 await page.locator('.ai-cfg-btn').click();
 await page.locator('.ai-config').waitFor();
 const provSelect = page.locator('.ai-config select').first();

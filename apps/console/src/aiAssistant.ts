@@ -13,7 +13,7 @@
  *    声明式工具注册（新命令零改本体）。
  *
  * 通信:OpenAI 兼容协议(/v1/chat/completions + tools 参数);
- * 供应商预设:智谱（Z.ai）/ DeepSeek / Kimi（Moonshot）/ Claude（Anthropic）/ OpenAI(含 Codex 模型线) / 自定义 Base URL(Ollama 本地)。
+ * 供应商预设:智谱（Z.ai）/ DeepSeek（深度求索）/ Kimi（月之暗面）/ Claude（Anthropic）/ OpenAI(含 Codex 模型线) / 自定义 Base URL(Ollama 本地)。
  */
 
 /** AI 审批分级（§10.18 v1.17:Codex suggest/auto-edit/full-auto → AI 编辑三档） */
@@ -41,16 +41,17 @@ export interface AiConfig {
   model: string;
 }
 
-/** 供应商预设（2026-08-28 用户指令核查更正,命名与 PathBlender fix/provider-official-names 核查结论对齐:
- *  品牌名一律「产品（公司）」格式;GLM 是模型系列名而非厂商名,官方厂商 = 智谱（Z.ai）;
- *  Anthropic 的官方 API 平台名是 Claude;Codex 是 OpenAI 的模型/agent 产品线,列入模型而非厂商名。 */
+/** 供应商预设（2026-08-30 逐家官方文档复核;品牌名一律「产品（公司）」格式:
+ *  智谱=Z.ai、月之暗面=Moonshot AI、深度求索=DeepSeek、Anthropic 的 API 产品=Claude、Codex=OpenAI 模型线。
+ *  模型清单与各家当前在售 API 对齐——GLM-5.3/5.3-Flash 已上线;DeepSeek 旧名 deepseek-chat/reasoner
+ *  2026-07-24 停用→V4 系;Kimi K3 上线(k2.5/moonshot-v1 8-31 下线);Claude 5 系;OpenAI GPT-5.6 系。 */
 export const AI_PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; models: string[] }> = [
-  { id: 'glm', label: '智谱（Z.ai）', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4.6', models: ['glm-4.6', 'glm-4.5', 'glm-4.5-air', 'glm-4-flash'] },
-  { id: 'deepseek', label: 'DeepSeek（深度求索）', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', models: ['deepseek-chat', 'deepseek-reasoner'] },
-  { id: 'kimi', label: 'Kimi（Moonshot）', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-latest', models: ['kimi-latest', 'kimi-k2-turbo-preview', 'kimi-k2-0711-preview', 'moonshot-v1-128k'] },
-  { id: 'anthropic', label: 'Claude（Anthropic）', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-4-5', models: ['claude-opus-4-1', 'claude-sonnet-4-5', 'claude-haiku-4-5'] },
-  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'codex-mini-latest', models: ['gpt-5-codex', 'codex-mini-latest', 'gpt-5', 'gpt-4.1', 'o4-mini'] },
-  { id: 'custom', label: '自定义（Ollama）', baseUrl: 'http://localhost:11434/v1', model: 'qwen2.5', models: [] },
+  { id: 'glm', label: '智谱（Z.ai）', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-5.3', models: ['glm-5.3', 'glm-5.3-flash', 'glm-5.2', 'glm-4.6'] },
+  { id: 'deepseek', label: 'DeepSeek（深度求索）', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-v4-flash', models: ['deepseek-v4-flash', 'deepseek-v4-pro'] },
+  { id: 'kimi', label: 'Kimi（月之暗面）', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k3', models: ['kimi-k3', 'kimi-latest'] },
+  { id: 'anthropic', label: 'Claude（Anthropic）', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5', models: ['claude-fable-5', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5'] },
+  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.6-sol', models: ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.3-codex'] },
+  { id: 'custom', label: '自定义（Ollama）', baseUrl: 'http://localhost:11434/v1', model: 'qwen3', models: [] },
 ];
 
 /** AI 工具命令定义（§10.18 受控命令集——安全链操作不在其中,硬编码排除） */

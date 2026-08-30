@@ -8,7 +8,7 @@
 - **演出系统**：统一演出时钟（倍率/暂停/恢复）、队形模板与路径编辑器（1.05 m 间距与围栏实时校验、Choreo/PathPlanner/GhostAuto 导出）、预检面板、演出录制与逐帧回放（JSONL/CSV/WPILOG/演出报告导出）
 - **安全四件套**：空格全局急停（系统级）、干测试锁（台架期锁死使能路径）、multi-DS 看门狗、三层运动门控（代码无电机对象 + FPGA 硬门 + DS 许可链）
 - **机器管理**：任意队号机队（模拟器/真机混编）、逐机使能/急停/清急停、电池与链路状态
-- **智能体**：内嵌 AI 助手（自配密钥;智谱（Z.ai）/DeepSeek/Kimi（Moonshot）/Claude（Anthropic）/OpenAI 预设），工具命令层受控操作，硬编码禁碰安全链
+- **智能体**：内嵌 AI 助手，Codex 式 composer（＋ 上下文菜单、模型/权限/强度随输入框调选、会话持久化;自配密钥;智谱（Z.ai）/DeepSeek（深度求索）/Kimi（月之暗面）/Claude（Anthropic）/OpenAI 预设，模型清单对齐 2026-08 各家在售 API），工具命令层受控操作，硬编码禁碰安全链
 - **界面**：macOS 原生菜单（检查更新/帮助/关于）、浅深双主题（跟随系统）、简/繁/英三语、Apple HIG 控件语言
 - **分发**：universal dmg（Apple Silicon + Intel）、应用内自动更新（签名校验）、三渠道安装（Releases 下载 / 终端 / Homebrew）
 

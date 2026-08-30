@@ -1,11 +1,12 @@
 /**
- * AiPanel —— 智能体侧栏（§10.18 v1.17 + §4 Harness 改造 + 2026-08-28 批次六）。
- * Codex/DSH composer 形态:消息区撑满、输入框贴底,无散落下拉框;
- * 全部配置（供应商/模型/密钥/权限/强度）收进标题右侧 ⚙ 弹层,含历史配置记录;
+ * AiPanel —— 智能体侧栏（§10.18 v1.17 + §4 Harness 改造 + 2026-08-30 Codex 式重构）。
+ * Codex composer 形态:无标题栏（图标+⚙+新对话+关闭）;输入区 = 圆角 composer 容器,
+ * 内含左「＋」上下文菜单、无占位符输入框、圆形发送键,下沿一行紧凑控件（模型/权限/强度）;
+ * 设置弹层只留供应商+密钥+历史配置（模型/权限/强度在 composer 调,与 Codex 一致）;
  * 会话历史持久化(ghpaths.ai.thread)——重开面板不丢记录;
  * 安全:安全链操作不在命令集;演出态/模式锁下面板禁用。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from './i18n';
 import {
   executeAiTool, aiChat, buildWorkspaceContext, AI_PROVIDERS,
@@ -21,6 +22,7 @@ const THREAD_KEY = 'ghpaths.ai.thread';
 const THREAD_MAX = 200;
 const HIST_KEY = 'ghpaths.ai.configHistory';
 const HIST_MAX = 20;
+const ATTACH_MAX = 4000;
 
 function loadThread(): Msg[] {
   try {
@@ -48,6 +50,27 @@ function loadHist(): ConfigHistEntry[] {
   } catch { return []; }
 }
 
+/** 智能体星标（替代 emoji:四角星 + 轨道点,呼应"驻场智能体"） */
+function AgentGlyph(): JSX.Element {
+  return (
+    <svg className="ai-glyph" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M7 1l1.7 4L13 7l-4.3 2L7 13l-1.7-4L1 7l4.3-2z" fill="currentColor" />
+      <circle cx="13.4" cy="13.4" r="1.5" fill="currentColor" opacity="0.55" />
+    </svg>
+  );
+}
+
+/** 齿轮（SVG 描边,替代过小的 ⚙ 字形） */
+function GearIcon(): JSX.Element {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 export function AiPanel({ ctx, onClose }: {
   ctx: {
     showPhase: string;
@@ -73,7 +96,10 @@ export function AiPanel({ ctx, onClose }: {
     return v === 'low' || v === 'high' ? v : 'med';
   });
   const [cfgOpen, setCfgOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
   const [hist, setHist] = useState<ConfigHistEntry[]>(loadHist);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const msgsRef = useRef<HTMLDivElement | null>(null);
 
   /** 配置变更 = 即时保存 + 记一条历史（与上一条相同则不重复记） */
   const setAi = (k: 'provider' | 'model' | 'key' | 'approval' | 'effort', v: string): void => {
@@ -100,13 +126,15 @@ export function AiPanel({ ctx, onClose }: {
     });
   };
 
-  // 弹层 Esc 关闭
+  // 弹层/加号菜单 Esc 关闭
   useEffect(() => {
-    if (!cfgOpen) return;
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') setCfgOpen(false); };
+    if (!cfgOpen && !plusOpen) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') { setCfgOpen(false); setPlusOpen(false); }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cfgOpen]);
+  }, [cfgOpen, plusOpen]);
 
   // 会话历史持久化（§4d）
   const [msgs, setMsgs] = useState<Msg[]>(loadThread);
@@ -116,6 +144,11 @@ export function AiPanel({ ctx, onClose }: {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [pendingCall, setPendingCall] = useState<{ name: string; args: string } | null>(null);
+
+  // 新消息自动滚到底
+  useEffect(() => {
+    msgsRef.current?.scrollTo({ top: msgsRef.current.scrollHeight });
+  }, [msgs, busy]);
 
   const prov = AI_PROVIDERS.find((pr) => pr.id === aiProvider) ?? AI_PROVIDERS[0]!;
   const config: AiConfig = {
@@ -134,7 +167,7 @@ export function AiPanel({ ctx, onClose }: {
     setMsgs(history);
     try {
       if (!config.apiKey) {
-        setMsgs((m) => [...m, { role: 'assistant', content: `${S.aiDisabled} — ${S.aiKeyHint}` }]);
+        setMsgs((m) => [...m, { role: 'assistant', content: S.aiNoKey }]);
         return;
       }
       const sysPrompt = `你是 GHPaths 演控台的智能体。当前演出工程状态:\n${buildWorkspaceContext(ctx.workspaceSummary)}\n安全规则:你不能触发急停/使能/开演/停止——这些操作永远不在你的权限内。你可以:查询状态、导出路径、修改路径(需用户确认)。`;
@@ -150,24 +183,44 @@ export function AiPanel({ ctx, onClose }: {
     }
   };
 
+  /** ＋菜单:插入工程快照（workspace 上下文注入,DSH 借鉴） */
+  const insertSnapshot = (): void => {
+    const snap = buildWorkspaceContext(ctx.workspaceSummary);
+    setInput((v) => (v ? `${v}\n` : '') + `〈工程快照〉\n${snap}`);
+    setPlusOpen(false);
+  };
+
+  /** ＋菜单:附加文本文件（截断到 ATTACH_MAX 字符） */
+  const onFile = async (f: File): Promise<void> => {
+    const text = (await f.text()).slice(0, ATTACH_MAX);
+    const note = f.size > ATTACH_MAX ? '…(已截断)' : '';
+    setInput((v) => (v ? `${v}\n` : '') + `〈附件 ${f.name}〉\n${text}${note}`);
+    setPlusOpen(false);
+  };
+
   const disabled = ctx.showPhase !== 'idle' || ctx.showMode;
   const modelOptions = aiModel && !prov.models.includes(aiModel) ? [aiModel, ...prov.models] : prov.models;
 
   return (
     <div className="ai-panel">
       <div className="ai-panel-head">
-        <b>🤖 {S.aiPanel}</b>
+        <span className="ai-head-glyph"><AgentGlyph /></span>
         <span className="spacer" />
-        <button className="ai-cfg-btn" title={S.aiSection} aria-label={S.aiSection} onClick={() => setCfgOpen(true)}>⚙</button>
-        <button title={S.aiNewChat} onClick={() => { setMsgs([]); setPendingCall(null); }}>✧ {S.aiNewChat}</button>
-        <button title={S.aiPanel} onClick={onClose}>✕</button>
+        <button className="ai-cfg-btn" title={S.aiSection} aria-label={S.aiSection} onClick={() => setCfgOpen(true)}>
+          <GearIcon />
+        </button>
+        <button className="ai-head-ghost" title={S.aiNewChat} onClick={() => { setMsgs([]); setPendingCall(null); }}>
+          ✧ {S.aiNewChat}
+        </button>
+        <button className="ai-head-ghost" title={S.aiPanel} aria-label={S.aiPanel} onClick={onClose}>✕</button>
       </div>
-      {disabled && <p className="prefs-hint stat-bad">{S.aiDisabled}（演出态/模式锁）</p>}
-      <div className="ai-msgs">
+      {disabled && <p className="ai-locked-banner">{S.aiDisabled}（演出态/模式锁）</p>}
+      <div className="ai-msgs" ref={msgsRef}>
+        {msgs.length === 0 && !busy && <div className="ai-msg-empty">{S.aiNoKey}</div>}
         {msgs.map((m, i) => (
           <div key={i} className={`ai-msg ai-msg-${m.role}`}>{m.content}</div>
         ))}
-        {busy && <div className="ai-msg ai-msg-assistant">…</div>}
+        {busy && <div className="ai-msg ai-msg-assistant ai-typing">●●●</div>}
       </div>
       {pendingCall && (
         <div className="ai-confirm">
@@ -182,19 +235,81 @@ export function AiPanel({ ctx, onClose }: {
           </div>
         </div>
       )}
-      <div className="ai-input-row">
+
+      {/* Codex 式 composer:＋ 上下文菜单 + 无占位符输入 + 圆形发送;下沿一行紧凑控件 */}
+      <div className="ai-composer">
+        <div className="ai-input-row">
+          <div className="ai-plus-wrap">
+            <button className="ai-plus" aria-label={S.aiPanel} title={S.aiPlusSnapshot} onClick={() => setPlusOpen((o) => !o)} disabled={disabled}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+            {plusOpen && (
+              <>
+                <div className="ai-plus-backdrop" onClick={() => setPlusOpen(false)} />
+                <div className="ai-plus-menu" role="menu">
+                  <button role="menuitem" onClick={() => { setMsgs([]); setPendingCall(null); setPlusOpen(false); }}>
+                    ✧ {S.aiNewChat}
+                  </button>
+                  <button role="menuitem" onClick={insertSnapshot}>◈ {S.aiPlusSnapshot}</button>
+                  <button role="menuitem" onClick={() => fileRef.current?.click()}>🗎 {S.aiPlusAttach}</button>
+                </div>
+              </>
+            )}
+          </div>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
+            disabled={disabled}
+          />
+          <button className="ai-send" aria-label={S.aiSend} title={S.aiSend} onClick={() => void send()} disabled={disabled || busy || !input.trim()}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m5 12 7-7 7 7M12 19V5" />
+            </svg>
+          </button>
+        </div>
+        <div className="ai-composer-controls">
+          {prov.models.length > 0 ? (
+            <select className="ai-ctl" aria-label={S.aiModel} title={S.aiModel}
+              value={aiModel || prov.model} onChange={(e) => setAi('model', e.target.value)} disabled={disabled}>
+              {modelOptions.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          ) : (
+            <input className="ai-ctl ai-ctl-text" aria-label={S.aiModel} title={S.aiModel}
+              value={aiModel} placeholder={prov.model} onChange={(e) => setAi('model', e.target.value)} disabled={disabled} />
+          )}
+          <select className="ai-ctl" aria-label={S.aiPermission} title={S.aiPermission}
+            value={approval} onChange={(e) => setAi('approval', e.target.value)} disabled={disabled}>
+            <option value="suggest">{S.aiLevelSuggest}</option>
+            <option value="auto-edit">{S.aiLevelAuto}</option>
+            <option value="full-auto">{S.aiLevelFull}</option>
+          </select>
+          <select className="ai-ctl" aria-label={S.aiEffort} title={S.aiEffort}
+            value={effort} onChange={(e) => setAi('effort', e.target.value)} disabled={disabled}>
+            <option value="low">{S.aiEffortLow}</option>
+            <option value="med">{S.aiEffortMed}</option>
+            <option value="high">{S.aiEffortHigh}</option>
+          </select>
+        </div>
         <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
-          placeholder={S.aiInput}
-          disabled={disabled}
+          ref={fileRef}
+          type="file"
+          accept=".txt,.md,.json,.csv,.log,text/plain"
+          style={{ display: 'none' }}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) await onFile(f);
+            e.target.value = '';
+          }}
         />
-        <button onClick={() => void send()} disabled={disabled || busy}>{S.aiSend}</button>
       </div>
 
-      {/* 配置弹层（§2c:标题右侧 ⚙——供应商/模型/密钥/权限/强度 + 历史配置记录） */}
+      {/* 设置弹层（供应商+密钥+历史配置;模型/权限/强度在 composer——与 Codex 一致） */}
       {cfgOpen && (
         <div className="prefs-overlay" onClick={() => setCfgOpen(false)}>
           <div
@@ -217,54 +332,27 @@ export function AiPanel({ ctx, onClose }: {
                 </select>
               </label>
               <label>
-                {S.aiModel}
-                {prov.models.length > 0 ? (
-                  <select value={aiModel || prov.model} onChange={(e) => setAi('model', e.target.value)}>
-                    {modelOptions.map((m) => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                ) : (
-                  <input type="text" value={aiModel} onChange={(e) => setAi('model', e.target.value)} placeholder={prov.model} />
-                )}
-              </label>
-              <label>
                 {S.aiApiKey}
                 <input type="password" value={aiKey} onChange={(e) => setAi('key', e.target.value)} placeholder="sk-..." />
               </label>
-              <label>
-                {S.aiPermission}
-                <select value={approval} onChange={(e) => setAi('approval', e.target.value)}>
-                  <option value="suggest">{S.aiLevelSuggest}</option>
-                  <option value="auto-edit">{S.aiLevelAuto}</option>
-                  <option value="full-auto">{S.aiLevelFull}</option>
-                </select>
-              </label>
-              <label>
-                {S.aiEffort}
-                <select value={effort} onChange={(e) => setAi('effort', e.target.value)}>
-                  <option value="low">{S.aiEffortLow}</option>
-                  <option value="med">{S.aiEffortMed}</option>
-                  <option value="high">{S.aiEffortHigh}</option>
-                </select>
-              </label>
             </div>
-            <p className="prefs-hint">{S.aiKeyHint}</p>
-            {/* 历史配置记录（§2c:每次配置变更留痕,可回溯改了什么） */}
-            <p className="prefs-section">{S.aiCfgHist}</p>
-            {hist.length === 0 ? (
-              <p className="prefs-hint dim">{S.aiCfgHistEmpty}</p>
-            ) : (
-              <ul className="ai-cfg-hist">
-                {hist.map((h, i) => (
-                  <li key={i}>
-                    <span className="ai-hist-at">{h.at}</span>
-                    <span className="ai-hist-body">
-                      {AI_PROVIDERS.find((p) => p.id === h.provider)?.label ?? h.provider} · {h.model} ·{' '}
-                      {h.approval === 'suggest' ? S.aiLevelSuggest : h.approval === 'auto-edit' ? S.aiLevelAuto : S.aiLevelFull} ·{' '}
-                      {h.effort === 'low' ? S.aiEffortLow : h.effort === 'high' ? S.aiEffortHigh : S.aiEffortMed}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            {/* 历史配置记录（每次配置变更留痕,可回溯改了什么;空则整节不渲染） */}
+            {hist.length > 0 && (
+              <>
+                <p className="prefs-section">{S.aiCfgHist}</p>
+                <ul className="ai-cfg-hist">
+                  {hist.map((h, i) => (
+                    <li key={i}>
+                      <span className="ai-hist-at">{h.at}</span>
+                      <span className="ai-hist-body">
+                        {AI_PROVIDERS.find((p) => p.id === h.provider)?.label ?? h.provider} · {h.model} ·{' '}
+                        {h.approval === 'suggest' ? S.aiLevelSuggest : h.approval === 'auto-edit' ? S.aiLevelAuto : S.aiLevelFull} ·{' '}
+                        {h.effort === 'low' ? S.aiEffortLow : h.effort === 'high' ? S.aiEffortHigh : S.aiEffortMed}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             <p className="prefs-hint dim">{S.prefCloseHint}</p>
           </div>

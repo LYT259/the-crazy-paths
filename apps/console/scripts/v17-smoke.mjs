@@ -33,21 +33,23 @@ await page.locator('header .ai-open-btn').click();
 await page.locator('.ai-panel').waitFor();
 ok('AI 侧栏打开(并排非遮罩)', (await page.locator('.ai-overlay').count()) === 0);
 ok('顶部审批三档按钮已删（§4b）', (await page.locator('.ai-approval button').count()) === 0);
-ok('composer 无散落下拉框（§2c）', (await page.locator('.ai-input-row').locator('select').count()) === 0);
+ok('composer 输入行无散落下拉框（§2c——控件收进下沿一行）', (await page.locator('.ai-input-row select').count()) === 0);
 await page.locator('.ai-cfg-btn').click();
 await page.locator('.ai-config').waitFor();
-ok('⚙ 弹层含配置选择器', (await page.locator('.ai-config select').count()) >= 3);
-const permVal = await page.locator('.ai-config select').nth(2).inputValue();
-ok('权限默认提议', permVal === 'suggest', permVal);
+ok('⚙ 弹层瘦身（仅供应商选择器;模型/权限/强度在 composer）', (await page.locator('.ai-config select').count()) === 1);
 await page.keyboard.press('Escape');
+const aiCtl = page.locator('.ai-composer-controls select');
+ok('composer 下沿三控件（模型/权限/强度）', (await aiCtl.count()) === 3);
+const permVal = await aiCtl.nth(1).inputValue();
+ok('权限默认提议', permVal === 'suggest', permVal);
 ok('输入框存在', (await page.locator('.ai-input-row input').count()) === 1);
 
 // 无密钥时发送 → 友好提示
 await page.locator('.ai-input-row input').fill('你好');
-await page.locator('.ai-input-row button').click();
+await page.locator('.ai-send').click();
 await page.waitForTimeout(500);
 const aiMsg = await page.locator('.ai-msg-assistant').last().textContent().catch(() => '');
-ok('无密钥友好提示', /配置|disabled/i.test(aiMsg ?? ''), aiMsg);
+ok('无密钥友好提示', /配置|key/i.test(aiMsg ?? ''), aiMsg);
 
 // 关面板 → 重开:历史记录还在（§4d）
 await page.locator('.ai-panel-head button', { hasText: '✕' }).click();
