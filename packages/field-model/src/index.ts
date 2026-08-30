@@ -248,6 +248,8 @@ export interface FieldMap {
   tags: FieldTag[];
   /** 围栏覆盖（缺省 = stageGeofence(sizeM, DEFAULT_FOOTPRINT)） */
   geofence?: StageConfig;
+  /** 四周实体围栏（渲染标记:FRC 空场等——2D 画厚描边框;3D 围栏墙所有地图恒有,与此无关） */
+  walls?: boolean;
 }
 
 /** 内置默认舞台模板（纯矢量,无底图无标签）——12×8m,见 DEFAULT_STAGE */

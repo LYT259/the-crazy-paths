@@ -12,11 +12,27 @@ import {
   DEFAULT_FIELD_MAP, exportAprilTagLayout, parseAprilTagLayout, validateFieldMap,
   type FieldMap,
 } from '@ghpaths/field-model';
-import { BUILTIN_FIELDS } from './fields/builtin-fields';
+import { BUILTIN_FIELDS as SEASON_BUILTIN_FIELDS, type BuiltinField } from './fields/builtin-fields';
 import { useI18n } from './i18n';
 import { persistedSet } from './appStorage';
 
-export { BUILTIN_FIELDS };
+/**
+ * FRC 标准空场（手维护——不在 fields:pack 生成物里,重新生成赛季清单不受影响）。
+ * 无道具/无 AprilTag/无底图,只有四周围栏（用户指令 2026-08-30）;
+ * 尺寸与 2026 Welded 场墙内一致（16.541×8.069m）;walls 标记驱动 2D 围栏描边。
+ */
+const FRC_EMPTY_FIELD: BuiltinField = {
+  season: '2026',
+  map: {
+    id: 'builtin-frc-empty',
+    name: 'FRC 标准场地（空场·仅围栏）',
+    sizeM: { widthM: 16.541, depthM: 8.069 },
+    tags: [],
+    walls: true,
+  },
+};
+
+export const BUILTIN_FIELDS: BuiltinField[] = [...SEASON_BUILTIN_FIELDS, FRC_EMPTY_FIELD];
 
 const STORAGE_KEY = 'ghpaths.fieldmap';
 

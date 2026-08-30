@@ -7,10 +7,11 @@ import type { FieldMap } from '@ghpaths/field-model';
 import { imageWorldRect } from './useFieldMap';
 import { gridStep, type UnitPref } from './unitPref';
 
-/** 底图 + 标签层（无底图时只画标签;都没有 → 不渲染,舞台矢量边框兜底） */
+/** 底图 + 标签 + 围栏层（无底图无标签且无围栏 → 不渲染,舞台矢量边框兜底） */
 export function FieldBackdrop({ map }: { map: FieldMap }): JSX.Element | null {
   const rect = imageWorldRect(map);
-  if (!rect && map.tags.length === 0) return null;
+  if (!rect && map.tags.length === 0 && !map.walls) return null;
+  const { widthM: w, depthM: d } = map.sizeM;
   return (
     <g className="field-backdrop" aria-hidden="true">
       {rect && (
@@ -22,6 +23,16 @@ export function FieldBackdrop({ map }: { map: FieldMap }): JSX.Element | null {
           height={rect.heightM}
           preserveAspectRatio="none"
           className="field-image"
+        />
+      )}
+      {/* 四周实体围栏（walls 标记,FRC 空场:画在场地界外侧,顶视图厚描边框） */}
+      {map.walls && (
+        <rect
+          x={-w / 2 - 0.07}
+          y={-d / 2 - 0.07}
+          width={w + 0.14}
+          height={d + 0.14}
+          className="field-wall"
         />
       )}
       {map.tags.map((t) => (

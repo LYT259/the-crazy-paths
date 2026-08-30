@@ -1013,6 +1013,13 @@ button:disabled {
   opacity: 0.85;
 }
 
+/* 四周围栏墙（walls 标记,FRC 空场:顶视图 = 场界外侧厚描边框） */
+.field-wall {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 0.14;
+}
+
 .field-tag-box {
   fill: var(--accent-border);
   stroke: var(--accent);
