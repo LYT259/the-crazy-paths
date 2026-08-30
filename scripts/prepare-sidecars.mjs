@@ -9,7 +9,7 @@
  * 用法：node scripts/prepare-sidecars.mjs   （tauri.conf 的 beforeDev/beforeBuild 自动调用）
  */
 import { execSync } from 'node:child_process';
-import { cpSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +31,29 @@ const entries = [
   { src: 'sim/fake-robot/src/main.ts', name: 'ghpaths-sim.cjs' },
   { src: 'packages/multi-ds/src/main.ts', name: 'ghpaths-multids.cjs' },
 ];
+
+// universal 支持(2026-08-30):.cjs 是纯 JS 架构无关——为另一架构补同名产物;
+// node 运行时二进制需真实对应架构,已有则复用,缺失则提示(首次需手动放置或下载官方 darwin-x64)
+const otherArch = rustArch === 'aarch64' ? 'x86_64' : 'aarch64';
+const otherTriple = `${otherArch}-apple-darwin`;
+for (const f of ['ghpaths-sim.cjs', 'ghpaths-multids.cjs']) {
+  const src = join(outDir, `${f}-${tauriTriple}`);
+  cpSync(src, join(outDir, `${f}-${otherTriple}`));
+}
+if (!existsSync(join(outDir, `node-${otherTriple}`))) {
+  console.warn(`[prepare-sidecars] 缺 node-${otherTriple}(universal 构建需要)——从 nodejs.org 下载 darwin-x64 后放置该名字的文件`);
+}
+// universal triple(--target universal-apple-darwin 时 Tauri 找 -universal- 命名的单一产物):
+// node 用 lipo 合并双架构;.cjs 纯 JS 直接复制
+const uniTriple = 'universal-apple-darwin';
+for (const f of ['ghpaths-sim.cjs', 'ghpaths-multids.cjs']) {
+  cpSync(join(outDir, `${f}-${tauriTriple}`), join(outDir, `${f}-${uniTriple}`));
+}
+if (existsSync(join(outDir, `node-${tauriTriple}`)) && existsSync(join(outDir, `node-${otherTriple}`))) {
+  execSync(`lipo -create ${join(outDir, `node-${tauriTriple}`)} ${join(outDir, `node-${otherTriple}`)} -output ${join(outDir, `node-${uniTriple}`)}`);
+} else if (!existsSync(join(outDir, `node-${uniTriple}`))) {
+  console.warn('[prepare-sidecars] 缺另一架构 node 二进制,无法生成 universal sidecar');
+}
 
 for (const e of entries) {
   const outfile = join(outDir, `${e.name}-${tauriTriple}`);

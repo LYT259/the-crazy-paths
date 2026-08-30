@@ -13,6 +13,8 @@ This product includes software and assets developed by third parties:
 | ws | MIT | websockets/ws |
 | @msgpack/msgpack | ISC | msgpack/msgpack-javascript |
 | wpilog-parser | MIT | npm:wpilog-parser |
+| Tauri v2 壳与插件（store/dialog/fs/shell/updater/process/global-shortcut，JS+Rust 两侧） | MIT / Apache-2.0 | tauri-apps/plugins-workspace |
+| serde（Rust） | MIT / Apache-2.0 | serde-rs/serde |
 
 ## Development Dependencies
 

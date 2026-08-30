@@ -451,6 +451,20 @@ export function App() {
     });
   }, []);
 
+  // 帮助菜单（文档/反馈）→ 打开公开仓库对应页面（仅壳内;菜单事件才触发;URL 白名单限本仓库）
+  useEffect(() => {
+    if (!isTauriShell()) return;
+    let un: (() => void) | null = null;
+    void import('@tauri-apps/api/event').then(async (ev) => {
+      un = await ev.listen<string>('menu:open-url', (e) => {
+        if (typeof e.payload === 'string' && e.payload.startsWith('https://github.com/GH-FRC/')) {
+          window.open(e.payload, '_blank');
+        }
+      });
+    });
+    return () => un?.();
+  }, []);
+
   // 菜单「检查更新…」（§10.13 补:原生菜单入口）——手动检查给可见反馈;
   // 发现新版本则直接进自动下载流（与启动检查同一会话）
   const [updManual, setUpdManual] = useState<null | 'checking' | 'latest' | 'fail'>(null);
