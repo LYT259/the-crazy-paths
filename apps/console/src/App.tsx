@@ -1033,14 +1033,7 @@ export function App() {
           >
             {(unit === 'm' ? d : d / FT_M).toFixed(1)} {unit}
           </text>
-          {/* 编排路径预览（编辑器数据 = 演出数据,单一来源） */}
-          {activeShow.paths.map((p, i) => (
-            <polyline
-              key={`path-${p.robot}`}
-              points={p.waypoints.map((wp) => toScreen(wp.xM, wp.yM)).join(' ')}
-              className={`path-preview robot-path-${(i % 6) + 1}`}
-            />
-          ))}
+          {/* 编排路径不在演出 2D 视图画（2026-08-30 用户指令:删不知名轨迹,大舞台只留机器人;路径只在编辑器画布显示） */}
           {replayActive && replay.compare
             ? [...replay.comparePosesAtCursor.entries()].map(([robot, p]) => {
                 const idx = replayData.teams.indexOf(robot);
@@ -1079,13 +1072,14 @@ export function App() {
                 );
               })
             : robots.map((r: RobotState, i: number) => (
+                /* 2D 演出视图不画尾迹（2026-08-30 用户指令:删机器旁的灰色轨迹）;回放视图的已走轨迹保留 */
                 <RobotMarker
                   key={r.robot}
                   robot={r.robot}
                   x={r.pose?.xM ?? 0}
                   y={r.pose?.yM ?? 0}
                   headingRad={r.pose?.headingRad ?? 0}
-                  trail={r.trail}
+                  trail={null}
                   live={r.live}
                   dim={false}
                   index={i}
