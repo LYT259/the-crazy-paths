@@ -1523,12 +1523,12 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 /* 机器人名牌（§10.16:✓ + 名字,颜色贯穿） */
 .robot-nameplate .np-check {
-  font-size: 0.38px;
+  font-size: 0.2px;
   font-weight: 700;
 }
 
 .robot-nameplate .np-name {
-  font-size: 0.28px;
+  font-size: 0.26px;
   font-weight: 700;
 }
 

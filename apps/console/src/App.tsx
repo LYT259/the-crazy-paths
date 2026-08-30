@@ -86,12 +86,12 @@ function RobotMarker({
         {/* 航向指示：车头短线（局部 +x 端） */}
         <line x1={fl} y1={0} x2={fl + 0.3} y2={0} className="heading" />
       </g>
-      {/* §10.16 机器人名牌:✓(在网指示) + 名字;颜色贯穿全部视图 */}
-      <g transform={`translate(${x - Math.cos(headingRad) * (fw + 0.55)} ${-y + Math.sin(headingRad) * (fw + 0.55)})`} className={`robot-nameplate np-${(index % 6) + 1}`}>
-        <text textAnchor="middle" className="np-check" fill={live ? 'var(--ok)' : 'var(--text-faint)'}>
+      {/* 名牌压在底盘框架中心（2026-08-30 用户指令:字样在机器上面而非旁边）;不随航向旋转,保持可读 */}
+      <g transform={`translate(${x} ${-y})`} className={`robot-nameplate np-${(index % 6) + 1}`}>
+        <text y={-0.09} textAnchor="middle" className="np-check" fill={live ? 'var(--ok)' : 'var(--text-faint)'}>
           {live ? '✓' : '✗'}
         </text>
-        <text y={0.35} textAnchor="middle" className="np-name">
+        <text y={0.27} textAnchor="middle" className="np-name">
           {String(robot % 100).padStart(2, '0')}
         </text>
       </g>
