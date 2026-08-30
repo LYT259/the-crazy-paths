@@ -22,7 +22,9 @@
 2. 首次打开：右键 → 打开 → 再点"打开"（未购 Apple 开发者账号的免签路径，仅需一次）
 3. 首次连接模拟器/机器人时，macOS 会弹"本地网络"授权——点允许
 
-系统要求：macOS 13+，Apple Silicon（M 系）。Intel 版与 Windows/Linux 在计划中。
+系统要求：macOS 13+（Apple Silicon 与 Intel 均可,发版为 universal 双架构包）。Windows/Linux 在计划中。
+
+**卸载**：把"应用程序"里的 GHPaths 拖入废纸篓即可——无系统扩展、无后台守护。个人偏好（语言/主题/机队等）存于 `~/Library/Application Support/org.gh-frc.ghpaths/`,可一并删除。
 
 ## 快速上手（内置模拟器，零硬件）
 

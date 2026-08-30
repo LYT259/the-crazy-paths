@@ -174,9 +174,27 @@ struct BackendStatus {
 pub fn run() {
     let app = tauri::Builder::default()
         .on_menu_event(|app, event| {
-            // 菜单「检查更新…」→ 通知前端走 updater 手动检查（§10.13 补:菜单入口）
-            if event.id().as_ref() == "check-update" {
-                let _ = tauri::Emitter::emit(app, "menu:check-update", ());
+            match event.id().as_ref() {
+                // 菜单「检查更新…」→ 通知前端走 updater 手动检查（§10.13 补:菜单入口）
+                "check-update" => {
+                    let _ = tauri::Emitter::emit(app, "menu:check-update", ());
+                }
+                // 帮助菜单 → 前端 window.open（公开仓库 README / Issues）
+                "help-docs" => {
+                    let _ = tauri::Emitter::emit(
+                        app,
+                        "menu:open-url",
+                        "https://github.com/GH-FRC/GHPaths#ghpaths",
+                    );
+                }
+                "help-issues" => {
+                    let _ = tauri::Emitter::emit(
+                        app,
+                        "menu:open-url",
+                        "https://github.com/GH-FRC/GHPaths/issues",
+                    );
+                }
+                _ => {}
             }
         })
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -189,10 +207,14 @@ pub fn run() {
         .setup(|app| {
             // macOS 原生菜单（2026-08-29 用户指令:接好「检查更新」菜单项）。
             // App 菜单:关于/检查更新…/服务/隐藏/退出;编辑菜单补齐 ⌘Z/⌘C/⌘V(无则输入框无系统快捷键);窗口菜单。
-            use tauri::menu::{MenuBuilder, MenuItem, SubmenuBuilder};
+            use tauri::menu::{AboutMetadata, MenuBuilder, MenuItem, SubmenuBuilder};
             let check_update = MenuItem::with_id(app, "check-update", "检查更新…", true, None::<&str>)?;
             let app_menu = SubmenuBuilder::new(app, "GHPaths")
-                .about(None)
+                .about(Some(AboutMetadata {
+                    version: Some(app.package_info().version.to_string()),
+                    copyright: Some("© 2026 GH-FRC · Apache-2.0 · 第三方声明见仓库 NOTICE.md".into()),
+                    ..Default::default()
+                }))
                 .item(&check_update)
                 .separator()
                 .services()
@@ -217,8 +239,14 @@ pub fn run() {
                 .separator()
                 .close_window()
                 .build()?;
+            let help_docs = MenuItem::with_id(app, "help-docs", "GHPaths 文档", true, None::<&str>)?;
+            let help_issues = MenuItem::with_id(app, "help-issues", "报告问题 / 反馈", true, None::<&str>)?;
+            let help_menu = SubmenuBuilder::new(app, "帮助")
+                .item(&help_docs)
+                .item(&help_issues)
+                .build()?;
             let menu = MenuBuilder::new(app)
-                .items(&[&app_menu, &edit_menu, &window_menu])
+                .items(&[&app_menu, &edit_menu, &window_menu, &help_menu])
                 .build()?;
             app.set_menu(menu)?;
             Ok(())

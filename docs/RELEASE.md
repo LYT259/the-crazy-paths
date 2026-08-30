@@ -2,9 +2,11 @@
 
 > 面向演出装机/借机场景。 Releases 页固定含:安装包(dmg) + `latest.json` + 三渠道教程(本文件)。
 
+> **2026-08-30 复核修订**：自 0.2.0 起产物为 **universal**（Apple Silicon + Intel 双架构,单一 dmg 通吃）;更新包 latest.json 的平台键同步为 `darwin-universal`。安装教程三渠道不变。
+
 ## 渠道一:浏览器下载（主渠道,约 1 分钟）
 
-1. 打开 Releases 页,下载 `GHPaths_<版本>_aarch64.dmg`;
+1. 打开 Releases 页,下载 `GHPaths_<版本>_universal.dmg`;
 2. 双击 dmg,把 GHPaths 拖进 Applications;
 3. 首次打开:macOS 会提示"无法验证开发者"（未付费公证的预期行为）——
    **系统设置 → 隐私与安全性 → 仍要打开**（需密码/Face ID,一次性,之后永久正常）;
@@ -15,7 +17,7 @@
 ## 渠道二:终端一行安装（零弹窗）
 
 ```bash
-curl -L https://github.com/GH-FRC/GHPaths/releases/latest/download/GHPaths_aarch64.dmg -o /tmp/ghpaths.dmg \
+curl -L https://github.com/GH-FRC/GHPaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
   && hdiutil attach /tmp/ghpaths.dmg -nobrowse -quiet \
   && cp -R "/Volumes/GHPaths/GHPaths.app" /Applications/ \
   && hdiutil detach "/Volumes/GHPaths" -quiet \
