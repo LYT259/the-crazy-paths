@@ -255,6 +255,7 @@ export const EN: Strings = {
   aiPlusSnapshot: 'Insert show snapshot',
   aiPlusAttach: 'Attach text file',
   aiCfgHist: 'Config history',
+  aiClose: 'Close',
   aiConfirmTitle: 'AI requests operation',
   aiConfirmBody: (name) => `AI wants to execute "${name}" — this is high-risk (path geometry change). Confirm?`,
   aiConfirmYes: 'Execute',

@@ -261,6 +261,7 @@ export const S = {
   aiPlusSnapshot: '插入工程快照',
   aiPlusAttach: '附加文本文件',
   aiCfgHist: '历史配置',
+  aiClose: '关闭',
   aiConfirmTitle: 'AI 请求执行操作',
   aiConfirmBody: (name: string) => `AI 要执行「${name}」——这是高风险操作（改路径几何）。确认执行？`,
   aiConfirmYes: '执行',

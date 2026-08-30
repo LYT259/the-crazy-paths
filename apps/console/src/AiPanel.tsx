@@ -206,7 +206,7 @@ export function AiPanel({ ctx, onClose }: {
       <div className="ai-panel-head">
         <span className="ai-head-glyph"><AgentGlyph /></span>
         <span className="spacer" />
-        <button className="ai-cfg-btn" title={S.aiSection} aria-label={S.aiSection} onClick={() => setCfgOpen(true)}>
+        <button className="ai-cfg-btn" title={S.aiSection} aria-label={S.aiSection} aria-expanded={cfgOpen} onClick={() => setCfgOpen((v) => !v)}>
           <GearIcon />
         </button>
         <button className="ai-head-ghost" title={S.aiNewChat} onClick={() => { setMsgs([]); setPendingCall(null); }}>
@@ -309,18 +309,18 @@ export function AiPanel({ ctx, onClose }: {
         />
       </div>
 
-      {/* 设置弹层（供应商+密钥+历史配置;模型/权限/强度在 composer——与 Codex 一致） */}
+      {/* 设置层（2026-08-30 用户指令:只在 agent 区域内展开,不挡主界面——其余功能照常可用） */}
       {cfgOpen && (
-        <div className="prefs-overlay" onClick={() => setCfgOpen(false)}>
-          <div
-            className="prefs-card ai-config"
-            role="dialog"
-            aria-modal="true"
-            aria-label={S.aiSection}
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div
+          className="ai-config"
+          role="dialog"
+          aria-label={S.aiSection}
+        >
+          <div className="ai-config-head">
             <h2>{S.aiSection}</h2>
-            <div className="ai-config-body">
+            <button aria-label={S.aiClose} title={S.aiClose} onClick={() => setCfgOpen(false)}>✕</button>
+          </div>
+          <div className="ai-config-body">
               <label>
                 {S.aiProvider}
                 <select value={aiProvider} onChange={(e) => {
@@ -355,7 +355,6 @@ export function AiPanel({ ctx, onClose }: {
               </>
             )}
             <p className="prefs-hint dim">{S.prefCloseHint}</p>
-          </div>
         </div>
       )}
     </div>

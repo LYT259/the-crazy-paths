@@ -1,6 +1,6 @@
 /**
  * 机队任意队号冒烟（2026-08-29 真机联调前置:sim 号段 9001-9009 之外可手动添加,如 11019）。
- * 输入队号添加 → 卡片 R19 式显示 → 目标切真机填 host → 连接不崩 → reload 持久化。
+ * 输入队号添加 → 卡片 19 式显示 → 目标切真机填 host → 连接不崩 → reload 持久化。
  * 前置：dev(5173)。运行：node scripts/robots-custom-smoke.mjs
  */
 import { chromium } from 'playwright-core';
@@ -28,8 +28,8 @@ await page.locator('.robots-mgmt').waitFor();
 await page.locator('.rm-team-input').fill('11019');
 await page.getByRole('button', { name: '＋ 添加机器人' }).click();
 await page.waitForTimeout(300);
-const card = page.locator('.robot-card', { hasText: 'R19' });
-ok('11019 添加成功,显示 R19', (await card.count()) === 1);
+const card = page.locator('.robot-card', { hasText: '19' });
+ok('11019 添加成功,显示 19', (await card.count()) === 1);
 
 // ---- 2. 重复添加被拒(按钮禁用) ----
 await page.locator('.rm-team-input').fill('11019');
@@ -47,7 +47,7 @@ ok('未上线不误报', (await card.getAttribute('data-live')) === 'false');
 await page.reload();
 await page.locator('.rail').waitFor();
 await page.getByRole('button', { name: '机器' }).click();
-ok('reload 后 11019 还在', (await page.locator('.robot-card', { hasText: 'R19' }).count()) === 1);
+ok('reload 后 11019 还在', (await page.locator('.robot-card', { hasText: '19' }).count()) === 1);
 
 // ---- 5. 七台时第七台颜色取模(不缺色) ----
 const stored = await page.evaluate(() => localStorage.getItem('ghpaths.robots.active'));
