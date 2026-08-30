@@ -1,0 +1,1573 @@
+import { toChoreoTraj, toPathPlannerPath, toGhostAuto } from './pathExport';
+import { AiPanel } from './AiPanel';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_FOOTPRINT } from '@ghpaths/field-model';
+import { simTopology, type MultiDsRobotStatus } from '@ghpaths/show-protocol';
+import { useRobots, type RobotState } from './useRobots';
+import { useMultiDs } from './useMultiDs';
+import { useShow } from './useShow';
+import { useRecorder } from './useRecorder';
+import { useReplay } from './useReplay';
+import { useBackends } from './useBackends';
+import { jsonlToWpilog } from './wpilog-export';
+import { useTelemetry } from './useTelemetry';
+import { usePathEditor } from './usePathEditor';
+import { EditorCanvas } from './EditorCanvas';
+import { ShowTimeline } from './ShowTimeline';
+import { Stage3D, type CameraPreset, type Robot3DData } from './Stage3D';
+import { useMech } from './useMech';
+import { useDiskFree } from './useDiskFree';
+import { poseOnPathAt, minSeparationFromPositions } from '@ghpaths/field-model';
+import { useI18n } from './i18n';
+import type { Strings } from './ui-strings';
+import { Preferences } from './Preferences';
+import { FieldMapDialog } from './FieldMapDialog';
+import { PreflightPanel, buildPreflight, TelemetryTable, TopicBrowser } from './PreflightPanel';
+import { FirstRunGuide, shouldShowFirstRun } from './FirstRunGuide';
+import { FieldBackdrop } from './FieldBackdrop';
+import { useFieldMap } from './useFieldMap';
+import { isTauriShell } from './useBackends';
+import { loadActive, saveActive, loadTargets, saveTargets, MAX_ROBOTS, type RobotTarget } from './robotRegistry';
+import { useUnitPref, FT_M } from './unitPref';
+import { useResolvedTheme } from './themePref';
+import { useDryTest } from './dryTest';
+// exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
+
+const RAD2DEG = 180 / Math.PI;
+
+/** 世界坐标 → SVG 屏幕坐标（世界 +y 向观众，SVG y 向下 → 翻转 y；航向随之取负） */
+function toScreen(x: number, y: number): string {
+  return `${x.toFixed(3)},${(-y).toFixed(3)}`;
+}
+
+function RobotMarker({
+  robot,
+  x,
+  y,
+  headingRad,
+  trail,
+  live,
+  dim,
+  index,
+  ghost = false,
+}: {
+  robot: number;
+  x: number;
+  y: number;
+  headingRad: number;
+  trail: Array<{ x: number; y: number }> | null;
+  live: boolean;
+  dim: boolean;
+  index: number;
+  /** 对比场幽灵（虚线轮廓,不画轨迹） */
+  ghost?: boolean;
+}): JSX.Element {
+  const fw = DEFAULT_FOOTPRINT.widthM / 2;
+  const fl = DEFAULT_FOOTPRINT.lengthM / 2;
+  const headingDeg = -headingRad * RAD2DEG;
+  return (
+    <g className={`robot-layer ${live ? '' : 'idle'} ${dim ? 'dimmed' : ''} ${ghost ? 'replay-ghost' : ''}`}>
+      {trail && !ghost && trail.length > 1 && (
+        <polyline points={trail.map((p) => toScreen(p.x, p.y)).join(' ')} className="trail" />
+      )}
+      <g transform={`translate(${x} ${-y}) rotate(${headingDeg})`}>
+        {/* 车体：长轴沿局部 +x（rotate 后 +x 即航向方向） */}
+        <rect x={-fl} y={-fw} width={fl * 2} height={fw * 2} rx={0.05} className="robot-body" />
+        {/* 航向指示：车头短线（局部 +x 端） */}
+        <line x1={fl} y1={0} x2={fl + 0.3} y2={0} className="heading" />
+      </g>
+      {/* §10.16 机器人名牌:✓(在网指示) + 名字;颜色贯穿全部视图 */}
+      <g transform={`translate(${x - Math.cos(headingRad) * (fw + 0.55)} ${-y + Math.sin(headingRad) * (fw + 0.55)})`} className={`robot-nameplate np-${(index % 6) + 1}`}>
+        <text textAnchor="middle" className="np-check" fill={live ? 'var(--ok)' : 'var(--text-faint)'}>
+          {live ? '✓' : '✗'}
+        </text>
+        <text y={0.35} textAnchor="middle" className="np-name">
+          R{String(robot % 100).padStart(2, '0')}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+function dsStateText(ds: MultiDsRobotStatus | undefined, ntLive: boolean, showState: string | undefined, S: Strings): string {
+  if (!ds) return S.stMultiDsNotConn;
+  if (ds.state === 'estopped') return S.stEstop;
+  if (!ds.linked) return S.stOffline;
+  if (ds.state !== 'enabled') return S.stNotEnabled;
+  // DS 已使能：细分演出层
+  switch (showState) {
+    case 'running': return ntLive ? S.stMoving : S.stRunNoData;
+    case 'held': return S.stHolding;
+    case 'stopped': return S.stShowEnded;
+    case 'armed': return S.stArmed;
+    default: return S.stEnabled;
+  }
+}
+
+function downloadBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  // Safari 对即时吊销的 blob URL 有中止下载的历史问题，延迟吊销
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function downloadJsonl(text: string): void {
+  downloadBlob(
+    new Blob([text], { type: 'application/jsonl' }),
+    `showlog-${timestampForFilename()}.jsonl`,
+  );
+}
+
+
+function timestampForFilename(): string {
+  const now = new Date();
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+}
+
+/** JSONL → CSV（§9.4 甄别纳入:pose 流表格化,复盘数据共享） */
+function downloadCsv(jsonl: string): void {
+  const rows: string[] = ['tRecMs,type,robot,tShowS,xM,yM,headingRad,value,channel'];
+  for (const line of jsonl.split('\n')) {
+    const s = line.trim();
+    if (!s) continue;
+    try {
+      const r = JSON.parse(s) as Record<string, unknown>;
+      if (r.type === 'pose') {
+        rows.push([r.tRecMs, 'pose', r.robot, (Number(r.tShowUs) / 1e6).toFixed(3), r.xM, r.yM, r.headingRad, '', ''].join(','));
+      } else if (r.type === 'mech') {
+        rows.push([r.tRecMs, 'mech', r.robot, '', '', '', '', r.value, r.channel].join(','));
+      }
+    } catch { /* 坏行跳过 */ }
+  }
+  downloadBlob(new Blob([rows.join('\n')], { type: 'text/csv' }), `showlog-${timestampForFilename()}.csv`);
+}
+
+/** JSONL → Markdown 演出报告（§10.6-6:复盘会直接用） */
+function downloadShowReport(jsonl: string, lineCount: number): void {
+  const events: string[] = [];
+  const notes: string[] = [];
+  const batts = new Map<number, { min: number; last: number }>();
+  for (const line of jsonl.split('\n')) {
+    const s = line.trim();
+    if (!s) continue;
+    try {
+      const r = JSON.parse(s) as Record<string, unknown>;
+      if (r.type === 'show') events.push(`- ${(Number(r.tRecMs) / 1000).toFixed(1)}s ${r.event}`);
+      else if (r.type === 'note') notes.push(`- ${(Number(r.tShowUs) / 1e6).toFixed(1)}s ${r.text}`);
+      else if (r.type === 'ds' && r.linked === true && typeof r.batteryVolts === 'number') {
+        const b = batts.get(Number(r.team)) ?? { min: r.batteryVolts, last: r.batteryVolts };
+        b.min = Math.min(b.min, r.batteryVolts);
+        b.last = r.batteryVolts;
+        batts.set(Number(r.team), b);
+      }
+    } catch { /* 坏行跳过 */ }
+  }
+  const battLines = [...batts.entries()].map(([tm, b]) => `| ${tm} | ${b.min.toFixed(1)}V | ${b.last.toFixed(1)}V |`).join('\n');
+  const md = [
+    `# 演出报告（${new Date().toLocaleString('zh-CN')}）`,
+    '',
+    `- 日志规模：${lineCount} 行`,
+    `- 事件流：${events.length} 个`,
+    '',
+    ...events.slice(0, 20),
+    '',
+    notes.length > 0 ? `## 排练笔记（${notes.length} 条）` : '',
+    ...(notes.length > 0 ? notes : []),
+    '',
+    '## 电池',
+    '| 机器人 | 最低 | 结束 |',
+    '|---|---|---|',
+    battLines,
+    '',
+    '> 由 GHPaths 自动生成（§10.6-6）;回放文件与 WPILOG 见同目录导出。',
+  ].join('\n');
+  downloadBlob(new Blob([md], { type: 'text/markdown' }), `show-report-${timestampForFilename()}.md`);
+}
+
+function downloadWpilog(jsonl: string): void {
+  const blob = jsonlToWpilog(jsonl);
+  if (blob) downloadBlob(blob, `showlog-${timestampForFilename()}.wpilog`);
+}
+
+
+
+export function App() {
+  const { S } = useI18n();
+  const fieldMap = useFieldMap();
+  const recorder = useRecorder();
+  const replay = useReplay();
+  const backends = useBackends();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const compareInputRef = useRef<HTMLInputElement | null>(null);
+  const telemetry = useTelemetry();
+  const mech = useMech();
+  // 活动机队与连接目标（§机器管理 2026-08-27:默认 1 台、上限 9、初始 0 在线）
+  const [activeRobots, setActiveRobots] = useState<number[]>(loadActive);
+  const [targets, setTargets] = useState<Record<number, RobotTarget>>(loadTargets);
+  const [enabled, setEnabled] = useState<number[]>([]);
+  const editor = usePathEditor(activeRobots);
+  const [editMode, setEditMode] = useState(false);
+  /** 3D 相机预设（§8.4:俯瞰/侧幕/单机跟踪） */
+  const [camPreset, setCamPreset] = useState<CameraPreset>('overview');
+  const [followRobot, setFollowRobot] = useState<number>(simTopology.teams()[0] ?? 9001);
+  /** 队形时长参数（下一次应用队形模板时生效） */
+  const [formDuration, setFormDuration] = useState(60);
+  /** 最近一次 Tauri 壳内保存的 WPILOG 路径（「在 AS 中打开」用） */
+  const [savedWpilog, setSavedWpilog] = useState<string | null>(null);
+  // 部署排练:编辑器一键走真实链路（arm 编辑路径+使能+时钟+录制）,结束自动回编辑器
+  const [rehearse, setRehearse] = useState(false);
+  const sawRunRef = useRef(false);
+  // 仿真预演（计划书 Phase 3）:编辑数据驱动的本地动画——不经 NT/DS/录制
+  const [preview, setPreview] = useState<{ tS: number; playing: boolean }>({ tS: 0, playing: false });
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
+  const [view3D, setView3D] = useState(true); // 默认 3D（2026-08-27 §3a）
+  /** 视图放大（2D/3D 右下角 ⛶,Esc 退出） */
+  const [zoomed, setZoomed] = useState(false);
+  const unit = useUnitPref();
+  const themeDark = useResolvedTheme() === 'dark';
+  /** 干测试锁（2026-08-29 用户指令:台架期锁死一切使能路径;急停/断开不受限） */
+  const dryTest = useDryTest();
+  const [preflightOpen, setPreflightOpen] = useState(false);
+  /** 演出模式锁（§10.7-1 + §3a:开演自动进入,回 idle 自动退出）:强制 1.0×、禁编辑/调参、急停放大 */
+  const [showMode, setShowMode] = useState(false);
+  /** rail 视图（§1d:演出 | 机器;场地=对话框入口,编辑=editMode 覆盖视图） */
+  const [view, setView] = useState<'perform' | 'robots'>('perform');
+  const [mapDlgOpen, setMapDlgOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  /** 静态障碍编辑模式（§9.3） */
+  const [obstacleMode, setObstacleMode] = useState(false);
+  /** AI 助手面板（§10.18 v1.17） */
+  const [aiOpen, setAiOpen] = useState(false);
+  const [firstRun, setFirstRun] = useState(shouldShowFirstRun);
+  const editorFileRef = useRef<HTMLInputElement | null>(null);
+  const [editorMsg, setEditorMsg] = useState<string | null>(null);
+  const { robots, sendCommand, publishClock } = useRobots({
+    teams: activeRobots,
+    targets,
+    enabled,
+    tap: {
+      onPose: (robot, pose) => {
+      recorder.pushPose(robot, pose);
+      telemetry.onPose(robot, pose);
+      telemetry.onShowClock(pose.tShowUs);
+    },
+    onHealth: recorder.pushHealth,
+      onMech: (robot, sample) => {
+        mech.push(robot, sample);
+        recorder.pushMech(robot, sample.channel, sample.value);
+      },
+      onComponentPoses: mech.setComponentPoses,
+    },
+  });
+  const multiDs = useMultiDs();
+  const teams = activeRobots;
+  // multiDs.send 可能随渲染换引用——急停链路（键盘/全局快捷键）走 ref 兜底
+  const multiDsSendRef = useRef(multiDs.send);
+  multiDsSendRef.current = multiDs.send;
+  /** 全局急停（§3c:空格 = 所有机器立即 DS e-stop;输入框内不劫持） */
+  const estopAll = (): void => {
+    multiDsSendRef.current({ type: 'estopAll' });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      e.preventDefault();
+      estopAll();
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, []);
+  /** 任一 DS 处于急停态 → 状态栏告示（空格触发后操作员可见,逐机 clear 恢复） */
+  const anyEstop = [...multiDs.robots.values()].some((r) => r.state === 'estopped');
+  // Esc:退出视图放大 / 关闭 AI 侧栏（§1c/§3b 键盘惯例）。
+  // 有模态弹层开着时让位——弹层自己的 Esc 只关弹层,不连带关侧栏
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === ',' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setPrefsOpen((v) => !v);
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('.prefs-overlay')) return;
+      setZoomed(false);
+      setAiOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // 机队增删联动到编辑器路径（补待命车道/剔除移除机;autosave 可能带着旧机队,挂载即对账一次）
+  useEffect(() => { editor.syncRobots(activeRobots); }, [activeRobots, editor.syncRobots]);
+  // —— 机器管理动作（§2b/2d）——
+  /** 手动队号输入（§真机联调:机队不再限 sim 号段,如 11019） */
+  const [customTeam, setCustomTeam] = useState('');
+  const addRobot = (team?: number): void => {
+    let next: number | undefined = team;
+    if (next === undefined) next = simTopology.teams().find((tt) => !activeRobots.includes(tt));
+    if (next === undefined || !Number.isInteger(next) || next < 1 || next > 99999) return;
+    if (activeRobots.includes(next)) return;
+    const list = [...activeRobots, next].sort((a, b) => a - b);
+    setActiveRobots(list);
+    saveActive(list);
+  };
+  const activeShow = editor.show;
+  const editorPaths = useMemo(() => new Map(editor.show.paths.map((p) => [p.robot, p])), [editor.show]);
+  const show = useShow(publishClock, sendCommand, teams, activeShow.durationShowUs, activeShow.id, recorder.pushShowEvent, editorPaths);
+  const removeRobot = (team: number): void => {
+    if (show.phase !== 'idle' || activeRobots.length <= 1) return;
+    const list = activeRobots.filter((tt) => tt !== team);
+    setActiveRobots(list);
+    saveActive(list);
+    setEnabled((e) => e.filter((tt) => tt !== team));
+  };
+
+  const { widthM: w, depthM: d } = fieldMap.map.sizeM;
+  const liveCount = robots.filter((r) => r.live).length;
+  const allLive = liveCount === robots.length && robots.length > 0;
+  // Tauri 壳:系统级空格急停（窗口失焦也生效）——仅在有机器在线或演出进行时注册,
+  // 平时空格不全局吞键（否则在别的应用打字会天天触发）
+  const estopArmed = liveCount > 0 || show.phase === 'running' || show.phase === 'held';
+  useEffect(() => {
+    if (!isTauriShell() || !estopArmed) return;
+    let disposed = false;
+    let cleanup: (() => void) | null = null;
+    void (async () => {
+      try {
+        const gs = await import('@tauri-apps/plugin-global-shortcut');
+        await gs.register('Space', (ev) => {
+          if (ev.state === 'Pressed') estopAll();
+        });
+        if (disposed) { void gs.unregister('Space'); return; }
+        cleanup = () => { void gs.unregister('Space'); };
+      } catch { /* 插件/权限缺失:窗口内空格兜底仍在 */ }
+    })();
+    return () => { disposed = true; cleanup?.(); };
+  }, [estopArmed]);
+  const replayData = replay.data;
+  const replayActive = replayData !== null;
+  /** 演出纯净页（§3b:开演后只留画布与顶栏状态/暂停/停止——图表/工具条/提示全隐） */
+  const showPure = showMode && (show.phase === 'running' || show.phase === 'held');
+  // 预演幽灵与实时间距（编辑模式下才有意义）
+  const previewGhosts = editMode
+    ? activeShow.paths
+        .map((p) => {
+          const pose = poseOnPathAt(p, preview.tS * 1e6);
+          return pose ? { robot: p.robot, xM: pose.x, yM: pose.y, headingRad: pose.heading } : null;
+        })
+        .filter((g): g is NonNullable<typeof g> => g !== null)
+    : [];
+  // 就位检查数据（Preflight 闸门 §10.7-3:距各自路径起点 ≤0.15m）
+  // 规划偏差（演出中:各机实时位姿 vs 其路径在当前演出时刻的位姿,取最大者）
+  const maxDevM = show.phase !== 'idle'
+    ? robots.reduce<{ robot: number; m: number } | null>((worst, r) => {
+        if (!r.pose) return worst;
+        const path = editorPaths.get(r.robot);
+        if (!path) return worst;
+        const planned = poseOnPathAt(path, show.tShowSeconds * 1e6);
+        if (!planned) return worst;
+        const d = Math.hypot(r.pose.xM - planned.x, r.pose.yM - planned.y);
+        return !worst || d > worst.m ? { robot: r.robot, m: d } : worst;
+      }, null)
+    : null;
+  const selectedPathWp = editMode
+    ? editorPaths.get(editor.selectedRobot)?.waypoints[editor.selectedWaypoint ?? 0] ?? null
+    : null;
+  const atStartCount = robots.filter((r) => {
+    if (!r.pose) return false;
+    const path = editorPaths.get(r.robot);
+    if (!path || path.waypoints.length === 0) return false;
+    const wp = path.waypoints[0]!;
+    return Math.hypot(r.pose.xM - wp.xM, r.pose.yM - wp.yM) <= 0.15;
+  }).length;
+  // 磁盘空间（navigator.storage.estimate 是异步的——用 quotas 简化,给持久化估计;
+  // 无 API 时 undefined → 该项不显示）
+  const diskFreeGb = useDiskFree();
+  const previewSepM = editMode && previewGhosts.length >= 2
+    ? minSeparationFromPositions(new Map(previewGhosts.map((g) => [g.robot, { x: g.xM, y: g.yM }])))
+    : Number.POSITIVE_INFINITY;
+
+  // multi-DS 状态落盘（recorder 内部按内容去重；pushDs 为稳定引用）+ 遥测采样
+  useEffect(() => {
+    for (const [team, st] of multiDs.robots) {
+      recorder.pushDs(team, st.state, st.linked, st.batteryVolts);
+      telemetry.onBattery(team, st.batteryVolts);
+    }
+  }, [multiDs.robots, recorder.pushDs, telemetry.onBattery]);
+
+  // 未导出的日志在关页/刷新前拦一道 + 崩溃快速恢复标记（§10.1-3）
+  useEffect(() => {
+    const onBeforeUnload = (): void => {
+      if (recorder.recording) {
+        try { localStorage.setItem('ghpaths.crash-mark', JSON.stringify({ tShowS: show.tShowSeconds, at: Date.now() })); } catch { /* */ }
+      } else {
+        try { localStorage.removeItem('ghpaths.crash-mark'); } catch { /* */ }
+      }
+    };
+    if (recorder.lineCount === 0 || recorder.exported) return;
+    const onUnloadConfirm = (e: BeforeUnloadEvent): void => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onUnloadConfirm);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onUnloadConfirm);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [recorder.lineCount, recorder.exported, recorder.recording, show.tShowSeconds]);
+
+  // 崩溃快速恢复横幅（§10.1-3:检测上次异常退出标记 → 提示一键恢复链路）
+  /** ChatGPT 式自动更新（§10.13）:静默下载会话 + 进度 */
+  const [updSession, setUpdSession] = useState<{ version: string; installAndRestart: () => Promise<boolean> } | null>(null);
+  const [updPct, setUpdPct] = useState<number | null>(null);
+  const [updReady, setUpdReady] = useState(false);
+  const [crashMark, setCrashMark] = useState<{ tShowS: number } | null>(() => {
+    try {
+      const raw = localStorage.getItem('ghpaths.crash-mark');
+      if (!raw) return null;
+      localStorage.removeItem('ghpaths.crash-mark');
+      return JSON.parse(raw) as { tShowS: number };
+    } catch { return null; }
+  });
+
+  // ChatGPT 式自动更新（§10.13）:启动静默检查 → 自动后台下载 → 角标显示进度
+  useEffect(() => {
+    void import('./updater').then(async (m) => {
+      const session = await m.checkAndAutoDownload((pct) => {
+        setUpdPct(pct);
+        if (pct === 100) setUpdReady(true);
+      });
+      if (session) {
+        setUpdSession({ version: session.info.version, installAndRestart: session.installAndRestart });
+      }
+    });
+  }, []);
+
+  // 菜单「检查更新…」（§10.13 补:原生菜单入口）——手动检查给可见反馈;
+  // 发现新版本则直接进自动下载流（与启动检查同一会话）
+  const [updManual, setUpdManual] = useState<null | 'checking' | 'latest' | 'fail'>(null);
+  useEffect(() => {
+    if (!isTauriShell()) return;
+    let unlisten: (() => void) | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void import('@tauri-apps/api/event').then(async (ev) => {
+      unlisten = await ev.listen('menu:check-update', () => {
+        setUpdManual('checking');
+        void import('./updater').then(async (m) => {
+          const r = await m.manualCheck();
+          if (r.status === 'found') {
+            setUpdManual(null);
+            const session = await m.checkAndAutoDownload((pct) => {
+              setUpdPct(pct);
+              if (pct === 100) setUpdReady(true);
+            });
+            if (session) setUpdSession({ version: session.info.version, installAndRestart: session.installAndRestart });
+            return;
+          }
+          setUpdManual(r.status);
+          timer = setTimeout(() => setUpdManual(null), 5000);
+        });
+      });
+    });
+    return () => { unlisten?.(); if (timer) clearTimeout(timer); };
+  }, []);
+
+  // 预演推进（rAF;退出编辑即停）
+  useEffect(() => {
+    if (!preview.playing || !editMode) return;
+    let raf = 0;
+    let last = performance.now();
+    const durS = activeShow.durationShowUs / 1e6;
+    const tick = (): void => {
+      const now = performance.now();
+      const t = previewRef.current.tS + Math.min(now - last, 250) / 1000;
+      last = now;
+      if (t >= durS) {
+        setPreview({ tS: durS, playing: false });
+        return;
+      }
+      setPreview((p) => ({ ...p, tS: t }));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [preview.playing, editMode, activeShow.durationShowUs]);
+
+  // 排练打点笔记（§10.7-2）:N 键 = 在当前演出时刻打标记附备注
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key.toLowerCase() !== 'n' || e.metaKey || e.ctrlKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || editMode || replayActive) return;
+      if (show.phase !== 'running' && show.phase !== 'held') return;
+      e.preventDefault();
+      const text = window.prompt(S.notePrompt);
+      if (text && text.trim()) recorder.pushNote(Math.round(show.tShowSeconds * 1e6), text.trim());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editMode, replayActive, show.phase, show.tShowSeconds, recorder, S]);
+
+  // 回放模式逐帧步进（←/→ = ±0.1s;输入框内不劫持）
+  useEffect(() => {
+    if (!replayActive) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      replay.stepBy(e.key === 'ArrowLeft' ? -100 : 100);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [replayActive, replay]);
+
+  // 编辑模式撤销/重做快捷键（⌘Z / ⇧⌘Z;输入框内不劫持）
+  useEffect(() => {
+    if (!editMode) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      if (e.shiftKey) editor.redo();
+      else editor.undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editMode, editor]);
+
+  /** 开演（§3a:自动进入演出模式锁——强制 1.0×、禁编辑调参;结束回 idle 自动解锁。
+   *  排练走 lock=false,保持可回编辑器） */
+  const startShow = (lock = true): void => {
+    if (dryTest) return; // 干测试锁:使能路径函数级拦截（按钮禁用之外的双保险）
+    // 上一场未导出 → 先自动救出再清缓冲（联排连跑多场不丢日志）
+    if (recorder.lineCount > 0 && !recorder.exported) {
+      const t = recorder.exportText();
+      if (t) downloadJsonl(t);
+    }
+    if (lock) { setShowMode(true); show.setSpeed(1.0); }
+    multiDs.send({ type: 'enableAll' });
+    recorder.begin(teams, activeShow.id);
+    show.start();
+  };
+  const stopShow = (): void => {
+    show.stop();
+    multiDs.send({ type: 'disableAll' });
+    recorder.end();
+  };
+  /** 回放文件选择（§4:壳内 WKWebView 的 <input file> 不可靠——Tauri 壳走原生 dialog+fs,浏览器走 input） */
+  const openReplayFile = async (): Promise<void> => {
+    if (show.phase !== 'idle') return; // 演出进行中不得进回放(画布会被录像接管而失去主停止键)
+    if (!isTauriShell()) {
+      fileInputRef.current?.click();
+      return;
+    }
+    try {
+      const dlg = await import('@tauri-apps/plugin-dialog');
+      const fs = await import('@tauri-apps/plugin-fs');
+      const picked = await dlg.open({ multiple: false, filters: [{ name: 'Show log', extensions: ['jsonl', 'txt'] }] });
+      if (typeof picked !== 'string') return;
+      replay.loadText(await fs.readTextFile(picked));
+    } catch { /* 取消或权限缺失——静默 */ }
+  };
+  // 演出模式自动解锁：回到 idle（手动停/自然结束）即退出锁——不再需要单独解锁按钮
+  useEffect(() => {
+    if (showMode && show.phase === 'idle') setShowMode(false);
+  }, [showMode, show.phase]);
+
+  /** 部署排练:退编辑→与「启动演出」同序列真实开演（arm 的是编辑器当前编排）;结束自动回收 */
+  const startRehearse = (): void => {
+    if (show.phase !== 'idle' || dryTest) return;
+    setPreview({ tS: 0, playing: false });
+    setEditMode(false);
+    sawRunRef.current = false;
+    setRehearse(true);
+    startShow(false);
+  };
+
+  // 排练收尾:到时自动结束（撤使能/停录制）;操作员手动「结束演出」同样触发回编辑器
+  useEffect(() => {
+    if (!rehearse) return;
+    if (show.phase === 'running') sawRunRef.current = true;
+    if (show.ended) stopShow();
+    if (sawRunRef.current && show.phase === 'idle') {
+      sawRunRef.current = false;
+      setRehearse(false);
+      setEditMode(true);
+    }
+  }, [rehearse, show.phase, show.ended]);
+
+  // AI 抽屉上下文（§1c:顶部 AI 按钮弹出 VS Code 式右侧面板;原编辑器内嵌面板退役）
+  const aiCtx = {
+    showPhase: show.phase,
+    showMode,
+    onModifyPath: (robot: number, idx: number, xM: number, yM: number): string | null => {
+      editor.selectRobot(robot);
+      editor.selectWaypoint(idx);
+      editor.moveWaypoint(xM, yM);
+      return null;
+    },
+    onQueryState: (): string =>
+      `路径 ${activeShow.paths.length} 条,时长 ${(activeShow.durationShowUs / 1e6).toFixed(0)}s,碰撞告警 ${editor.violations.length} 对,障碍违规 ${editor.obstacleViolations.length}`,
+    onExportPath: (robot: number, fmt: string): string | null => {
+      const sel = editorPaths.get(robot);
+      if (!sel) return '未找到该机路径';
+      const content = fmt === 'choreo' ? toChoreoTraj(sel) : toPathPlannerPath(sel);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+      a.download = `R${robot % 100}.${fmt === 'choreo' ? 'traj' : 'path'}`;
+      a.click();
+      return null;
+    },
+    workspaceSummary: {
+      pathCount: activeShow.paths.length,
+      totalWaypoints: activeShow.paths.reduce((s, p) => s + p.waypoints.length, 0),
+      violations: editor.violations.length,
+      showDuration: activeShow.durationShowUs / 1e6,
+      robotList: activeShow.paths.map((p) => p.robot),
+    },
+  };
+
+  /** overlay 标题栏下的窗口拖拽：header 空白处按下即拖动窗口（交互控件除外） */
+  const dragWindow = (e: React.PointerEvent<HTMLElement>): void => {
+    if (!isTauriShell()) return;
+    if ((e.target as HTMLElement).closest('button, select, input, a, textarea')) return;
+    void import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().startDragging());
+  };
+
+  return (
+    <main className="app">
+      {/* 左侧导航栏（§1c:场地入口移编辑器;§4:nav 不再挂窗口拖拽——壳内 startDragging 疑似吞点击,
+          窗口拖拽只留 header 空白区） */}
+      <nav className="rail" aria-label="primary">
+        <button
+          className={`rail-btn ${view === 'perform' && !editMode ? 'on' : ''}`}
+          aria-label={S.rvPerform}
+          title={S.appName}
+          onClick={() => {
+            setView('perform');
+            if (editMode) { setEditMode(false); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }
+          }}
+        >
+          <span className="rail-icon">🎪</span>
+          <span className="rail-label">{S.rvPerform}</span>
+        </button>
+        {!replayActive && !showMode && (
+          <button
+            className={`rail-btn edit-mode-btn ${editMode ? 'on' : ''}`}
+            aria-label={editMode ? S.exitEdit : S.pathEdit}
+            disabled={show.phase !== 'idle'}
+            title={show.phase !== 'idle' ? S.tNoEditDuringShow : S.tPathEditor}
+            onClick={() => { setEditMode(!editMode); setView('perform'); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }}
+          >
+            <span className="rail-icon">✏️</span>
+            <span className="rail-label">{S.rvEdit}</span>
+          </button>
+        )}
+        <div className="rail-sep" />
+        {/* 机器视图入口（§1d-2:连接机器并查看机器状态） */}
+        <button
+          className={`rail-btn ${view === 'robots' && !editMode ? 'on' : ''}`}
+          aria-label={S.rvRobots}
+          title={S.rmTitle}
+          onClick={() => setView('robots')}
+        >
+          <span className="rail-icon">🤖</span>
+          <span className="rail-label">{S.rvRobots}</span>
+        </button>
+        <div className="rail-sep" />
+        <button
+          className="rail-btn"
+          aria-label={S.replayLog}
+          title={S.replayLog}
+          disabled={show.phase !== 'idle'}
+          onClick={() => void openReplayFile()}
+        >
+          <span className="rail-icon">📼</span>
+          <span className="rail-label">回放</span>
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".jsonl,.txt,application/jsonl,text/plain"
+          style={{ display: 'none' }}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            replay.loadText(await f.text());
+            e.target.value = '';
+          }}
+        />
+        <button
+          className={`rail-btn preflight-btn ${preflightOpen ? 'on' : ''}`}
+          aria-label={S.pfButton}
+          title={S.pfTitle}
+          onClick={() => setPreflightOpen((v) => !v)}
+        >
+          <span className="rail-icon">🔍</span>
+          <span className="rail-label">预检</span>
+        </button>
+        <div className="rail-spacer" />
+      </nav>
+      <div className="app-col">
+      <header onPointerDown={dragWindow}>
+        {/* 标题文字已删（§1b）——窗口本身就是标识;红绿灯悬于此区左端(tauri x=76 对齐下方 2D 左缘) */}
+        {replayActive ? (
+          <span className="badge">{S.replayMode}</span>
+        ) : (
+          <span className={`badge ${show.phase === 'running' ? 'ok' : show.phase === 'held' ? 'warn' : ''}`}>
+            {show.phase === 'idle'
+              ? S.showNotStarted
+              : show.ended
+                ? S.showEnded
+                : show.phase === 'held'
+                  ? S.showPaused
+                  : S.showClock(show.tShowSeconds)}
+          </span>
+        )}
+        {recorder.recording && <span className="badge rec">{S.recording(recorder.lineCount)}</span>}
+        {anyEstop && <span className="badge estop-badge">⛔ {S.sbEstopped}</span>}
+        {dryTest && <span className="badge dry-badge">🔒 {S.dryBadge}</span>}
+        <div className="spacer" />
+        {/* 排练速度（§2c:单键循环 1→0.25→0.5→0.75→1;正式演出自动锁 1.0×） */}
+        {!replayActive && (
+          <span className="rh-speed" role="group" aria-label={S.rhSpeed} title={S.rhSpeedTip}>
+            {show.phase === 'idle' && !showMode ? (
+              <button className="active" onClick={() => {
+                const steps = [0.25, 0.5, 0.75, 1.0] as const;
+                const idx = steps.findIndex((r) => r === show.speed);
+                show.setSpeed(steps[(idx + 1) % steps.length]!);
+              }}>
+                {show.speed.toFixed(2).replace(/0$/, '')}×
+              </button>
+            ) : (
+              <span className="rh-speed-current">{show.speed.toFixed(2).replace(/0$/, '')}×</span>
+            )}
+          </span>
+        )}
+        {replayActive ? (
+          <>
+            <button onClick={() => replay.setPlaying(!replay.playing)}>{replay.playing ? S.pauseReplay : S.playReplay}</button>
+            <button title={S.rpStepBack} onClick={() => replay.stepBy(-100)}>⏪</button>
+            <button title={S.rpStepFwd} onClick={() => replay.stepBy(100)}>⏩</button>
+            <span className="replay-speed" role="group" aria-label={S.rpSpeed}>
+              {[0.5, 1, 2, 4].map((s) => (
+                <button
+                  key={s}
+                  className={replay.speed === s ? 'active' : ''}
+                  onClick={() => replay.setSpeed(s as 0.5 | 1 | 2 | 4)}
+                >
+                  {s}×
+                </button>
+              ))}
+            </span>
+            {replay.compare ? (
+              <button title={S.rpCompareClear} onClick={() => replay.clearCompare()}>⇄ {S.rpCompareOn}</button>
+            ) : (
+              <button title={S.rpCompare} onClick={() => compareInputRef.current?.click()}>⇄ {S.rpCompare}</button>
+            )}
+            <input
+              ref={compareInputRef}
+              type="file"
+              accept=".jsonl,.txt,application/jsonl,text/plain"
+              style={{ display: 'none' }}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) replay.loadCompareText(await f.text());
+                e.target.value = '';
+              }}
+            />
+            <button onClick={() => replay.close()}>{S.exitReplay}</button>
+          </>
+        ) : (
+          <>
+            {show.phase === 'idle' ? (
+              <button
+                className="show-start"
+                disabled={dryTest}
+                title={dryTest ? S.dryReason : undefined}
+                onClick={() => startShow()}
+              >
+                {S.startShow}
+              </button>
+            ) : (
+              <>
+                {show.phase === 'running' ? (
+                  <button onClick={() => show.hold()}>{S.holdShow}</button>
+                ) : show.ended ? null : (
+                  <button onClick={() => show.resume()}>{S.resumeShow}</button>
+                )}
+                <button className="stop-all" onClick={stopShow}>
+                  {S.stopShow}
+                </button>
+              </>
+            )}
+            {recorder.lineCount > 0 && !recorder.recording && (
+              <>
+                <button onClick={() => { const t = recorder.exportText(); if (t) downloadJsonl(t); }}>
+                  {S.exportLog}
+                </button>
+                <button
+                  onClick={() => { const t = recorder.exportText(); if (t) downloadCsv(t); }}
+                  title={S.tCsvTip}
+                >
+                  {S.exportCsv}
+                </button>
+                <button
+                  onClick={() => { const t = recorder.exportText(); if (t) downloadShowReport(t, recorder.lineCount); }}
+                  title={S.tReportTip}
+                >
+                  {S.exportReport}
+                </button>
+                <button
+                  onClick={async () => {
+                    const t = recorder.exportText();
+                    if (!t) return;
+                    const blob = jsonlToWpilog(t);
+                    if (!blob) return;
+                    if (isTauriShell()) {
+                      const { saveBytes } = await import('./exportSave');
+                      const name = `showlog-${timestampForFilename()}.wpilog`;
+                      const okSaved = await saveBytes(new Uint8Array(await blob.arrayBuffer()), name, 'application/octet-stream');
+                      if (okSaved) setSavedWpilog(name);
+                    } else {
+                      downloadWpilog(t);
+                    }
+                  }}
+                  title={S.tWpilogHint}
+                >
+                  {S.exportWpilog}
+                </button>
+                {savedWpilog && isTauriShell() && (
+                  <button
+                    title={S.tOpenAsTip}
+                    onClick={() => void import('./exportSave').then((m) => m.openWithSystem(savedWpilog))}
+                  >
+                    {S.tOpenAs}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {updSession && !showMode && (
+          <button
+            className={`upd-badge ${updReady ? 'ready' : ''} ${show.phase !== 'idle' ? 'blocked' : ''}`}
+            title={show.phase !== 'idle' ? S.updBadgeBlocked : updReady ? S.updBadgeReady : `${S.updBadgeDownloading(updPct)} v${updSession.version}`}
+            disabled={show.phase !== 'idle'}
+            onClick={() => { if (show.phase === 'idle' && updReady) void updSession.installAndRestart(); }}
+          >
+            {updReady ? S.updBadgeReady : S.updBadgeDownloading(updPct)}
+          </button>
+        )}
+        {updManual && (
+          <span className={`badge ${updManual === 'fail' ? 'estop-badge' : 'ok'}`}>
+            {updManual === 'checking' ? S.updChecking : updManual === 'latest' ? S.updNone : S.updFailed}
+          </span>
+        )}
+        {/* 智能体（§1c/§2b:VS Code 式置于顶栏右上,点击展开右侧并排侧栏） */}
+        {!showPure && (
+          <button className="ai-open-btn" title={S.aiPanel} onClick={() => setAiOpen(true)}>
+            ✨ {S.aiPanel}
+          </button>
+        )}
+        {/* Preferences 入口（§1b:标题删除后改挂 header 右端;⌘, 仍可用） */}
+        <button className="prefs-btn" title={S.prefTitle} aria-label={S.prefs} onClick={() => setPrefsOpen(true)}>
+          ⚙
+        </button>
+      </header>
+
+      {/* 规划 vs 实际偏差（§9.2 PP Telemetry 摘要形态:演出中实时最大偏差）——纯净页隐藏 */}
+      {show.phase !== 'idle' && !replayActive && !showPure && maxDevM !== null && (
+        <p className="hint dev-hint">
+          {S.devMax(maxDevM.robot, maxDevM.m)}{maxDevM.m > 0.3 ? ` · ${S.devWarn}` : ''}
+        </p>
+      )}
+      {crashMark && !editMode && !replayActive && show.phase === 'idle' && (
+        <p className="hint crash-recover">
+          ⚡ {S.crashDetected(crashMark.tShowS)} — {S.crashSteps}
+          <button onClick={() => setCrashMark(null)}>{S.crashDismiss}</button>
+        </p>
+      )}
+      {preflightOpen && !editMode && !replayActive && !showPure && (
+        <>
+          <TelemetryTable robots={robots} dsMap={multiDs.robots} />
+          <TopicBrowser robots={robots} />
+        </>
+      )}
+      {preflightOpen && !editMode && !replayActive && !showPure && (
+        <PreflightPanel
+          checks={buildPreflight({
+            S,
+            multiDsConnected: multiDs.connected,
+            robots,
+            dsMap: multiDs.robots,
+            fieldName: fieldMap.map.name,
+            show: activeShow,
+            violations: editor.violations.length,
+            recording: recorder.recording,
+            pendingLines: recorder.lineCount,
+            exported: recorder.exported,
+            diskFreeGb: diskFreeGb ?? undefined,
+            robotsAtStart: atStartCount,
+          })}
+        />
+      )}
+
+      {/* canvas-bar + 画布 + 图表只属演出视图（§1d:机器视图不再夹着画布）;纯净页只留画布 */}
+      {view === 'perform' && !editMode && !showPure && (
+        <div className="canvas-bar">
+          <span className="seg" role="group" aria-label={S.t2d3dSwitch}>
+            <button className={view3D ? '' : 'on'} aria-pressed={!view3D} onClick={() => setView3D(false)}>{S.view2D}</button>
+            <button className={view3D ? 'on' : ''} aria-pressed={view3D} onClick={() => setView3D(true)}>{S.view3D}</button>
+          </span>
+          {view3D && (
+            <>
+              <span className="seg" role="group">
+                {(['overview', 'side', 'follow'] as const).map((p) => (
+                  <button
+                    key={p}
+                    className={`cam-preset ${camPreset === p ? 'on' : ''}`}
+                    onClick={() => setCamPreset(p)}
+                  >
+                    {p === 'overview' ? S.viewOverview : p === 'side' ? S.viewSide : S.viewFollow}
+                  </button>
+                ))}
+              </span>
+              {camPreset === 'follow' && (
+                <select
+                  className="cam-follow-select"
+                  value={followRobot}
+                  onChange={(e) => setFollowRobot(Number(e.target.value))}
+                >
+                  {robots.map((r) => (
+                    <option key={r.robot} value={r.robot}>R{String(r.robot % 100).padStart(2, '0')}</option>
+                  ))}
+                </select>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {view3D && !editMode && view === 'perform' ? (
+        <section className={`stage-wrap ${zoomed ? 'big' : ''}`}>
+          <Stage3D
+            map={fieldMap.map}
+            dark={themeDark}
+            cameraPreset={camPreset}
+            followRobot={camPreset === 'follow' ? followRobot : undefined}
+            componentPoses={mech.componentPosesMap()}
+            robots={replayActive
+              ? [...replay.posesAtCursor.entries()].map(([robot, p]) => ({
+                  robot,
+                  xM: p.xM,
+                  yM: p.yM,
+                  headingRad: p.headingRad,
+                  trail: replay.trailsAtCursor.get(robot) ?? [],
+                }))
+              : robots.map((r) => ({
+                  robot: r.robot,
+                  xM: r.pose?.xM ?? 0,
+                  yM: r.pose?.yM ?? 0,
+                  headingRad: r.pose?.headingRad ?? 0,
+                  trail: r.trail,
+                }))}
+          />
+          <button
+            className="stage-zoom"
+            title={zoomed ? S.zbShrink : S.zbExpand}
+            onClick={() => setZoomed((v) => !v)}
+          >
+            {zoomed ? '⤡' : '⛶'}
+          </button>
+        </section>
+      ) : null}
+
+      {!view3D && !editMode && view === 'perform' && (
+      <section className={`stage-wrap ${zoomed ? 'big' : ''}`}>
+        {/* viewBox 四周留标注边（§2a:舞台长宽尺寸直接标在边框上——没导入底图也知道台子多大） */}
+        <svg viewBox={`${-w / 2 - 0.7} ${-d / 2 - 0.75} ${w + 1.4} ${d + 1.35}`} className="stage">
+          {/* 场地底图 + AprilTag（ADR-0008 §8.8;导入后替换纯矢量舞台）。
+              §3b:未导入底图时不再画方格纸/围栏——演出视图只留舞台边框+尺寸标注(干净大舞台);
+              方格纸只在编辑器画布(EditorCanvas)作为工作台参考 */}
+          <FieldBackdrop map={fieldMap.map} />
+          <rect x={-w / 2} y={-d / 2} width={w} height={d} className="stage-border" />
+          {/* 舞台尺寸标注（§2a:上缘=宽,左缘=深;随米/英尺偏好换算） */}
+          <text x={0} y={-d / 2 - 0.22} textAnchor="middle" className="grid-label">
+            {(unit === 'm' ? w : w / FT_M).toFixed(1)} {unit}
+          </text>
+          <text
+            x={-w / 2 - 0.35}
+            y={0}
+            textAnchor="middle"
+            transform={`rotate(-90 ${-w / 2 - 0.35} 0)`}
+            className="grid-label"
+          >
+            {(unit === 'm' ? d : d / FT_M).toFixed(1)} {unit}
+          </text>
+          {/* 编排路径预览（编辑器数据 = 演出数据,单一来源） */}
+          {activeShow.paths.map((p, i) => (
+            <polyline
+              key={`path-${p.robot}`}
+              points={p.waypoints.map((wp) => toScreen(wp.xM, wp.yM)).join(' ')}
+              className={`path-preview robot-path-${(i % 6) + 1}`}
+            />
+          ))}
+          {replayActive && replay.compare
+            ? [...replay.comparePosesAtCursor.entries()].map(([robot, p]) => {
+                const idx = replayData.teams.indexOf(robot);
+                return (
+                  <RobotMarker
+                    key={`cmp-${robot}`}
+                    robot={robot}
+                    x={p.xM}
+                    y={p.yM}
+                    headingRad={p.headingRad}
+                    trail={null}
+                    live
+                    dim={false}
+                    index={idx < 0 ? 0 : idx}
+                    ghost
+                  />
+                );
+              })
+            : null}
+          {replayActive
+            ? [...replay.posesAtCursor.entries()].map(([robot, p]) => {
+                const idx = teams.indexOf(robot);
+                const trail = replay.trailsAtCursor.get(robot) ?? null;
+                return (
+                  <RobotMarker
+                    key={robot}
+                    robot={robot}
+                    x={p.xM}
+                    y={p.yM}
+                    headingRad={p.headingRad}
+                    trail={trail}
+                    live
+                    dim={false}
+                    index={idx < 0 ? 0 : idx}
+                  />
+                );
+              })
+            : robots.map((r: RobotState, i: number) => (
+                <RobotMarker
+                  key={r.robot}
+                  robot={r.robot}
+                  x={r.pose?.xM ?? 0}
+                  y={r.pose?.yM ?? 0}
+                  headingRad={r.pose?.headingRad ?? 0}
+                  trail={r.trail}
+                  live={r.live}
+                  dim={false}
+                  index={i}
+                />
+              ))}
+        </svg>
+        {!replayActive && replay.parseError && (
+          <p className="hint warn-text">{S.hintParseFail(replay.parseError)}</p>
+        )}
+          <button
+            className="stage-zoom"
+            title={zoomed ? S.zbShrink : S.zbExpand}
+            onClick={() => setZoomed((v) => !v)}
+          >
+            {zoomed ? '⤡' : '⛶'}
+          </button>
+      </section>
+      )}
+
+      {replayActive ? (
+        <div className="replay-bar">
+            <div className="replay-stats">
+              <span className={replayData.stats.minSeparationM < 1.05 ? 'stat-bad' : 'stat-ok'}>
+                {S.replayMinSep(replayData.stats.minSeparationM)}
+              </span>
+              <span>{S.replayAtTime(replayData.stats.minSeparationAtMs)}</span>
+              {replayData.stats.separationBreaches.length > 0 && (
+                <span className="stat-bad">{S.replayBreaches(replayData.stats.separationBreaches.length)}</span>
+              )}
+              {replay.compare && (
+                <span className={replay.compare.stats.minSeparationM < 1.05 ? 'stat-bad' : 'stat-ok'}>
+                  {S.rpCompareSep(replay.compare.stats.minSeparationM)}
+                </span>
+              )}
+            </div>
+            <span className="replay-time">
+              {S.replayTime(replay.cursorMs, replayData.durationMs, replay.tShowAtCursor)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(replayData.durationMs, 1)}
+              step={50}
+              value={replay.cursorMs}
+              onChange={(e) => replay.seek(Number(e.target.value))}
+              style={{ width: '60%' }}
+            />
+            {/* 间距超阈值时段（红色标记条,叠加在进度条上） */}
+            <span className="replay-breaches">
+              {replayData.stats.separationBreaches.map(([start, end], i) => (
+                <span
+                  key={i}
+                  className="breach-mark"
+                  style={{
+                    left: `${(start * 1000 / replayData.durationMs) * 100}%`,
+                    width: `${Math.max(0.5, ((end - start) * 1000 / replayData.durationMs) * 100)}%`,
+                  }}
+                  title={S.replayBreachRange(start, end)}
+                />
+              ))}
+            </span>
+            {replay.notes && replay.notes.length > 0 && (
+              <span className="replay-notes" title={replay.notes.map((n) => `${(n.tShowUs / 1e6).toFixed(1)}s ${n.text}`).join('\n')}>
+                📝 {replay.notes.length}
+              </span>
+            )}
+            <span className="replay-events">
+              {replayData.events.map((ev, i) => (
+                <span key={i} className="event-mark" title={ev.event}>
+                  {{ start: '▶', stop: '■', hold: '⏸', resume: '⏵', ended: '✓' }[ev.event] ?? ev.event[0]}
+                </span>
+              ))}
+            </span>
+          </div>
+      ) : null}
+
+      {editMode && !replayActive ? (
+        <section className="stage-wrap">
+          <EditorCanvas
+            editor={editor}
+            running={show.phase !== 'idle'}
+            map={fieldMap.map}
+            unit={unit}
+            ghosts={previewGhosts}
+            obstacles={editor.obstacles}
+            obstacleMode={obstacleMode}
+            onToggleObstacle={editor.toggleObstacle}
+          />
+          <ShowTimeline
+            editor={editor}
+            playheadTShowUs={editMode ? preview.tS * 1e6 : undefined}
+            onSeek={(tUs) => setPreview((p) => ({ ...p, tS: tUs / 1e6 }))}
+          />
+          <div className="editor-bar">
+            <span className="editor-hint">
+              {S.edHint}
+            </span>
+            <div className="spacer" />
+            <button
+              disabled={!editor.canUndo}
+              title={S.edUndoTip}
+              onClick={() => editor.undo()}
+            >
+              ↩ {S.edUndo}
+            </button>
+            <button
+              disabled={!editor.canRedo}
+              title={S.edRedoTip}
+              onClick={() => editor.redo()}
+            >
+              ↪ {S.edRedo}
+            </button>
+            <span className="vsep" />
+            {/* 仿真预演（计划书 Phase 3）:本地动画排练——不经 NT/DS/录制 */}
+            {preview.playing ? (
+              <button onClick={() => setPreview((p) => ({ ...p, playing: false }))}>⏸ {S.pvPause}</button>
+            ) : (
+              <button
+                disabled={show.phase !== 'idle'}
+                onClick={() => setPreview((p) => ({ tS: p.tS >= activeShow.durationShowUs / 1e6 - 0.05 ? 0 : p.tS, playing: true }))}
+              >
+                ▶ {S.pvPlay}
+              </button>
+            )}
+            <button onClick={() => setPreview({ tS: 0, playing: false })} title={S.pvReset}>⟲</button>
+            <span className={`pv-readout ${previewSepM < 1.05 ? 'stat-bad' : ''}`}>
+              {S.pvTime(preview.tS, activeShow.durationShowUs / 1e6)}
+              {Number.isFinite(previewSepM) ? ` · ${S.pvLiveSep(previewSepM)}` : ''}
+            </span>
+            <span className="vsep" />
+            {/* 部署排练:当前编排真实跑一遍,结束自动回编辑器 */}
+            <button
+              disabled={show.phase !== 'idle' || dryTest}
+              title={dryTest ? S.dryReason : S.rhDeployTip}
+              onClick={startRehearse}
+            >
+              🚀 {S.rhDeploy}
+            </button>
+            <span className="vsep" />
+            {/* 静态障碍（§9.3 舞台布景:点击画布放置/移除,碰撞联动） */}
+            <button
+              className={obstacleMode ? 'active' : ''}
+              title={S.obModeTip}
+              onClick={() => setObstacleMode((v) => !v)}
+            >
+              ▣ {S.obMode}
+            </button>
+            {editor.obstacleViolations.length > 0 && (
+              <span className="editor-violation">
+                {S.obClearance(editor.obstacleViolations[0]!.clearanceM)} ×{editor.obstacleViolations.length}
+              </span>
+            )}
+            {/* 一键回位（§10.6-1）:arm 各机当前路径,时钟以 0.15× 低速走——机器人缓速回起点 */}
+            <button
+              title={S.goHomeTip}
+              disabled={show.phase !== 'idle' || liveCount === 0 || dryTest}
+              onClick={() => {
+                show.setSpeed(0.25);
+                multiDs.send({ type: 'enableAll' });
+                show.start();
+              }}
+            >
+              ⌂ {S.goHome}
+            </button>
+            {/* 路径平滑（usePathEditor"Phase 3 后续"项）:折角→样条曲线,锚点时刻不动 */}
+            <button title={S.edSmoothTip} onClick={() => editor.smoothAll()}>
+              ∿ {S.edSmooth}
+            </button>
+            <span className="vsep" />
+            {/* 场地选择（§1c/§3e:历年真实场地/导入新地图——入口并入编辑器,rail 场地已撤） */}
+            <button title={S.fmTitle} onClick={() => setMapDlgOpen(true)}>
+              🗺 {S.rvMap}
+            </button>
+            {/* 队形模板库（计划书 Phase 3）：一键生成整场安全编排,可撤销继续微调 */}
+            <label className="formation-dur" title={S.edFormDur}>
+              {S.edFormDur}
+              <input
+                type="number"
+                min={10}
+                max={120}
+                step={5}
+                value={formDuration}
+                onChange={(e) => setFormDuration(Number(e.target.value) || 60)}
+              />
+            </label>
+            <select
+              className="formation-select"
+              title={activeRobots.length > 7 ? S.edFormMax7 : S.edFormation}
+              value=""
+              disabled={activeRobots.length > 7}
+              onChange={(e) => {
+                const kind = e.target.value;
+                if (kind) editor.applyFormation(kind as Parameters<typeof editor.applyFormation>[0], formDuration);
+                e.target.value = '';
+              }}
+            >
+              <option value="" disabled>{S.edFormation}：{S.edFormPick}</option>
+              <option value="wave">{S.edFormWave}</option>
+              <option value="line">{S.edFormLine}</option>
+              <option value="circle">{S.edFormCircle}</option>
+              <option value="vee">{S.edFormVee}</option>
+              <option value="fan">{S.edFormFan}</option>
+            </select>
+            {editor.violations.length > 0 ? (
+              <span className="editor-violation">
+                {S.edViolation(editor.violations.length, Math.min(...editor.violations.map(v => v.minSepM)))}
+              </span>
+            ) : (
+              <span className="editor-ok">{S.edNoViolation}</span>
+            )}
+            <span className="vsep" />
+            <button onClick={() => editorFileRef.current?.click()}>{S.edLoadJson}</button>
+            {/* 演出配置整包:路径+场地一键存取（§8.7"演出配置文件"）;导入自动换场地 */}
+            <button
+              title={S.edBundleTip}
+              onClick={() => {
+                const bundle = {
+                  type: 'ghpaths-show-bundle',
+                  v: 1,
+                  show: JSON.parse(editor.exportJson()),
+                  field: fieldMap.map,
+                };
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
+                a.download = `show-bundle-${activeShow.id}.json`;
+                a.click();
+              }}
+            >
+              {S.edBundleExport}
+            </button>
+            <button onClick={() => { const j = editor.exportJson(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([j], { type: 'application/json' })); a.download = 'show-paths.json'; a.click(); }}>
+              {S.edExportJson}
+            </button>
+            {/* 路径格式导出（§10.17:联合演出——客队用自家 Choreo/PPLib 直接执行） */}
+            <span className="pe-group" title={S.peTip}>
+              <button onClick={() => { const sel = editorPaths.get(editor.selectedRobot); if (sel) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toChoreoTraj(sel)], { type: 'application/json' })); a.download = `R${editor.selectedRobot % 100}.traj`; a.click(); } }}>
+                {S.peChoreo}
+              </button>
+              <button onClick={() => { const sel = editorPaths.get(editor.selectedRobot); if (sel) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toPathPlannerPath(sel)], { type: 'application/json' })); a.download = `R${editor.selectedRobot % 100}.path`; a.click(); } }}>
+                {S.pePathPlanner}
+              </button>
+              <button onClick={() => { const sel = editorPaths.get(editor.selectedRobot); if (sel) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toGhostAuto(sel)], { type: 'application/json' })); a.download = `R${editor.selectedRobot % 100}.ghostauto`; a.click(); } }}>
+                {S.peGhostAuto}
+              </button>
+            </span>
+            <button onClick={() => editor.loadDemo()}>{S.edResetDemo}</button>
+            <input
+              ref={editorFileRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: 'none' }}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const text = await f.text();
+                // 演出配置整包:提取 show 给编辑器,field 走场地导入链路
+                try {
+                  const v = JSON.parse(text) as { type?: string; show?: unknown; field?: unknown };
+                  if (v.type === 'ghpaths-show-bundle' && v.show) {
+                    const err = editor.loadJson(JSON.stringify(v.show));
+                    if (v.field && fieldMap.importJson(JSON.stringify(v.field)) === null) {
+                      setEditorMsg(err ?? S.edBundleLoaded);
+                    } else {
+                      setEditorMsg(err ?? S.edBundleLoaded);
+                    }
+                    e.target.value = '';
+                    return;
+                  }
+                } catch { /* 非整包走裸 Show 路径 */ }
+                const err = editor.loadJson(text);
+                setEditorMsg(err ?? S.edLoaded);
+                e.target.value = '';
+              }}
+            />
+            {editorMsg && <span className="editor-msg">{editorMsg}</span>}
+          </div>
+          {/* 航点事件编辑（§9.2:选中航点到达时触发——炮塔/停顿） */}
+          {editor.selectedWaypoint !== null && (
+            <div className="wp-event-editor">
+              <span className="prefs-hint">{S.evLabel} #{editor.selectedWaypoint}</span>
+              <select
+                value={selectedPathWp?.event?.kind ?? 'none'}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
+                    v === 'turret' ? { kind: 'turret', angleRad: 0 } : v === 'pause' ? { kind: 'pause', durationS: 1 } : null);
+                }}
+              >
+                <option value="none">{S.evNone}</option>
+                <option value="turret">{S.evTurret}</option>
+                <option value="pause">{S.evPause}</option>
+              </select>
+              {selectedPathWp?.event?.kind === 'turret' && (
+                <label>
+                  {S.evTurretAngle}
+                  <input
+                    type="number" min={-180} max={180} step={5}
+                    defaultValue={Math.round((selectedPathWp.event.angleRad * 180) / Math.PI)}
+                    onChange={(e) => editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
+                      { kind: 'turret', angleRad: (Number(e.target.value) * Math.PI) / 180 })}
+                  />
+                </label>
+              )}
+              {selectedPathWp?.event?.kind === 'pause' && (
+                <label>
+                  {S.evPauseDur}
+                  <input
+                    type="number" min={0.1} max={30} step={0.5}
+                    defaultValue={selectedPathWp.event.durationS}
+                    onChange={(e) => editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
+                      { kind: 'pause', durationS: Number(e.target.value) })}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+          <div className="editor-robot-tabs">
+            {[...editor.show.paths].sort((a, b) => a.robot - b.robot).map((p, i) => (
+              <button
+                key={p.robot}
+                className={editor.selectedRobot === p.robot ? 'active' : ''}
+                onClick={() => { editor.selectRobot(p.robot); editor.selectWaypoint(null); }}
+              >
+                <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={editor.selectedRobot === p.robot} />
+                R{String(p.robot % 100).padStart(2, '0')}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* 遥测图表与状态栏已撤出演出视图（§3a:演出页=大舞台;状态数据在 机器 视图与预检面板） */}
+
+      {/* 机器视图（§1d-2:连接机器并查看机器状态——机队管理从演出页迁入,演出页保持清爽;
+          演出进行中也可见,作为逐机使能/急停/清急停的操作面） */}
+      {view === 'robots' && !editMode && (
+      <section className="panel robots-panel">
+        <div className="robots-mgmt">
+          <b className="rm-title">{S.rmTitle}</b>
+          <span className="rm-count">{S.rmCount(activeRobots.length, MAX_ROBOTS)}</span>
+          {backends.available && backends.backends.map((b) => (
+            <span key={b.which} className="backend-pill">
+              <span className="dot" data-on={b.running} style={{ color: 'var(--c5)' }} />
+              {b.which === 'sim' ? S.simLabel : S.multidsLabel}
+              {b.running && <span className="backend-uptime">{b.uptimeSecs}s</span>}
+              <button onClick={() => backends.toggle(b.which)}>{b.running ? S.stop : S.start}</button>
+            </span>
+          ))}
+          <span className="spacer" />
+          <input
+            className="rm-team-input"
+            type="number"
+            min="1"
+            max="99999"
+            placeholder={S.rmTeamPh}
+            value={customTeam}
+            onChange={(e) => setCustomTeam(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { addRobot(Number(customTeam)); setCustomTeam(''); }
+            }}
+            aria-label={S.rmTeamPh}
+          />
+          <button
+            className="rm-add"
+            disabled={activeRobots.length >= MAX_ROBOTS || !customTeam || activeRobots.includes(Number(customTeam))}
+            title={activeRobots.length >= MAX_ROBOTS ? S.rmMax : S.rmAddTip}
+            onClick={() => { addRobot(Number(customTeam)); setCustomTeam(''); }}
+          >
+            ＋ {S.rmAdd}
+          </button>
+          <button
+            className="rm-connect-all"
+            disabled={enabled.length === activeRobots.length && activeRobots.length > 0}
+            title={S.rmConnectAllTip}
+            onClick={() => {
+              const next = { ...targets };
+              for (const team of activeRobots) next[team] = { kind: 'sim' };
+              setTargets(next);
+              saveTargets(next);
+              setEnabled(activeRobots);
+            }}
+          >
+            {S.rmConnectAll}
+          </button>
+          <button disabled={enabled.length === 0} onClick={() => setEnabled([])}>{S.rmDisconnectAll}</button>
+        </div>
+        <div className="fleet">
+        {robots.map((r, i) => {
+          const ds = multiDs.robots.get(r.robot);
+          const tgt = targets[r.robot] ?? { kind: 'sim' as const };
+          return (
+            <div key={r.robot} className={`robot-card ${r.live ? '' : 'offline'}`} data-live={r.live}>
+              <button
+                className="card-remove"
+                title={S.rmRemove}
+                disabled={show.phase !== 'idle' || activeRobots.length <= 1}
+                onClick={() => removeRobot(r.robot)}
+              >
+                ✕
+              </button>
+              <div className="card-row-top">
+                <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={r.live} />
+                <span className="card-team">R{String(r.robot % 100).padStart(2, '0')}</span>
+                <span className={`card-state ${ds?.state === 'estopped' ? 'estop' : ''}`}>
+                  {dsStateText(ds, r.live, r.health?.showState, S)}
+                </span>
+                {r.rttMs > 0 && <span className="card-rtt" title="NT RTT">{r.rttMs.toFixed(0)}ms</span>}
+                <span className="card-hw" title={r.hardware ? `${S.hwRio(r.hardware.rioModel)} · ${S.hwImage(r.hardware.rioImage)}` : S.hwUnknown}>
+                  {r.hardware ? `🖥${r.hardware.rioModel.includes('2') ? '2' : '1'}` : ''}
+                </span>
+                <span className={`card-batt ${ds?.linked && ds.batteryVolts < 11 ? 'batt-critical' : ds?.linked && ds.batteryVolts < 11.5 ? 'batt-warn' : ''}`}>
+                  {ds?.linked ? `${ds.batteryVolts.toFixed(1)}V` : ''}
+                </span>
+              </div>
+              {r.live ? (
+                <div className="card-row-btns">
+                  {ds?.state === 'estopped' ? (
+                    <button onClick={() => multiDs.send({ type: 'clearEstop', team: r.robot })}>{S.clearEstop}</button>
+                  ) : (
+                    <>
+                      <button
+                        disabled={dryTest && ds?.state !== 'enabled'}
+                        title={dryTest && ds?.state !== 'enabled' ? S.dryReason : undefined}
+                        onClick={() => multiDs.send({ type: ds?.state === 'enabled' ? 'disable' : 'enable', team: r.robot })}
+                      >
+                        {ds?.state === 'enabled' ? S.disable : S.enable}
+                      </button>
+                      <button className="estop-btn" onClick={() => multiDs.send({ type: 'estop', team: r.robot })}>
+                        ⏹ {S.estop}
+                      </button>
+                    </>
+                  )}
+                  <button className="card-disconnect" title={S.rmDisconnect} onClick={() => setEnabled((e) => e.filter((tt) => tt !== r.robot))}>
+                    {S.rmDisconnect}
+                  </button>
+                </div>
+              ) : (
+                <div className="card-row-conn">
+                  <select
+                    className="conn-target"
+                    value={tgt.kind}
+                    disabled={r.linked}
+                    onChange={(e) => {
+                      const kind = e.target.value;
+                      const next = { ...targets };
+                      next[r.robot] = kind === 'real' ? { kind: 'real', host: '', port: 5810 } : { kind: 'sim' };
+                      setTargets(next);
+                      saveTargets(next);
+                    }}
+                    aria-label={S.rmTarget}
+                  >
+                    <option value="sim">{S.rmSim}</option>
+                    <option value="real">{S.rmReal}</option>
+                  </select>
+                  {tgt.kind === 'real' && (
+                    <input
+                      className="conn-host"
+                      type="text"
+                      placeholder={S.rmHostPh}
+                      value={tgt.kind === 'real' ? tgt.host : ''}
+                      disabled={r.linked}
+                      onChange={(e) => {
+                        const cur = targets[r.robot];
+                        const next = { ...targets };
+                        next[r.robot] = { kind: 'real', host: e.target.value.trim(), port: cur?.kind === 'real' ? cur.port : 5810 };
+                        setTargets(next);
+                        saveTargets(next);
+                      }}
+                    />
+                  )}
+                  {r.linked ? (
+                    <button className="card-disconnect" onClick={() => setEnabled((e) => e.filter((tt) => tt !== r.robot))}>
+                      {S.rmDisconnect}
+                    </button>
+                  ) : (
+                    <button
+                      className="show-start card-connect"
+                      disabled={tgt.kind === 'real' && !tgt.host}
+                      onClick={() => setEnabled((e) => [...e, r.robot])}
+                    >
+                      {S.rmConnect}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        </div>
+      </section>
+      )}
+      {firstRun && <FirstRunGuide onClose={() => setFirstRun(false)} />}
+      </div>
+      {/* AI 侧栏（§4a:并排展开,不悬浮遮罩）;Preferences 藏在标题后（§1b）;场地走 rail（§1d-1） */}
+      {aiOpen && (
+        <aside className="ai-drawer" role="dialog" aria-label={S.aiPanel}>
+          <AiPanel ctx={aiCtx} onClose={() => setAiOpen(false)} />
+        </aside>
+      )}
+      <Preferences fieldMap={fieldMap} open={prefsOpen} onClose={() => setPrefsOpen(false)} />
+      <FieldMapDialog fieldMap={fieldMap} open={mapDlgOpen} onClose={() => setMapDlgOpen(false)} />
+    </main>
+  );
+}

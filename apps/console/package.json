@@ -1,0 +1,43 @@
+{
+  "name": "@ghpaths/console",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "fields:pack": "esbuild scripts/pack-season-fields.mjs --bundle --format=esm --platform=node --outfile=scripts/.pack-fields.bundle.mjs --log-level=error && node scripts/.pack-fields.bundle.mjs"
+  },
+  "dependencies": {
+    "@ghpaths/field-model": "*",
+    "@ghpaths/nt-link": "*",
+    "@ghpaths/show-protocol": "*",
+    "@react-three/fiber": "^8.18.0",
+    "@tauri-apps/plugin-dialog": "^2.7.2",
+    "@tauri-apps/plugin-fs": "^2.5.1",
+    "@tauri-apps/plugin-global-shortcut": "^2.3.2",
+    "@tauri-apps/plugin-process": "^2.3.1",
+    "@tauri-apps/plugin-shell": "^2.3.5",
+    "@tauri-apps/plugin-store": "^2.4.4",
+    "@tauri-apps/plugin-updater": "^2.10.1",
+    "@types/three": "^0.185.4",
+    "opencc-js": "^1.4.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/cli": "^2",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "playwright-core": "^1.62.1",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.0"
+  },
+  "license": "Apache-2.0"
+}

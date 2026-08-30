@@ -1,0 +1,30 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.env
+.vite/
+coverage/
+# robot (GradleRIO, Phase 0 起)
+robot/**/build/
+robot/**/.gradle/
+networktables.ini
+# 私有/AI 协作文件——不入库（用户 2026-08-19 指令）
+CLAUDE.md
+AGENTS.md
+.claude/
+.claude*
+# Tauri/Rust 构建产物
+apps/console/src-tauri/target/
+apps/console/src-tauri/gen/
+apps/console/src-tauri/binaries/
+
+# Tauri updater 签名私钥（公钥 .pub 入库,配置引用）
+.tauri/*
+!.tauri/ghpaths-updater.key.pub
+
+# 私有文档——公开仓库永久不入库（本地保留,版本史在 Downloads/GHPaths-archive;2026-08-30 分家）
+engineering-log/
+GHPaths_可行性研究报告*.md
+docs/github-unfreeze-plan.md
+*.key

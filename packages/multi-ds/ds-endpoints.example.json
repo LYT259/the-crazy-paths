@@ -1,0 +1,12 @@
+{
+  "robots": [
+    {
+      "team": 9999,
+      "localAddress": "10.TE.AM.5",
+      "robotAddress": "roboRIO-TEAMNO-FRC.local",
+      "controlPort": 1110,
+      "robotPort": 1110,
+      "statusPort": 1150
+    }
+  ]
+}
