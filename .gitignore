@@ -28,3 +28,6 @@ engineering-log/
 GHPaths_可行性研究报告*.md
 docs/github-unfreeze-plan.md
 *.key
+
+# 私有历史封存（旧仓库全量 bundle + 未并入分支补丁;2026-08-30 迁入,旧文件夹已删）
+.private-history/
