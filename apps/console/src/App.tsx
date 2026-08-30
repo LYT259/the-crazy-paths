@@ -24,11 +24,11 @@ import { Preferences } from './Preferences';
 import { FieldMapDialog } from './FieldMapDialog';
 import { PreflightPanel, buildPreflight, TelemetryTable, TopicBrowser } from './PreflightPanel';
 import { FirstRunGuide, shouldShowFirstRun } from './FirstRunGuide';
-import { FieldBackdrop } from './FieldBackdrop';
+import { FieldBackdrop, FieldGrid } from './FieldBackdrop';
 import { useFieldMap } from './useFieldMap';
 import { isTauriShell } from './useBackends';
 import { loadActive, saveActive, loadTargets, saveTargets, MAX_ROBOTS, type RobotTarget } from './robotRegistry';
-import { useUnitPref, FT_M } from './unitPref';
+import { useUnitPref, FT_M, IN_M } from './unitPref';
 import { useResolvedTheme } from './themePref';
 import { useDryTest } from './dryTest';
 import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon, GearIcon, SparkIcon } from './NavIcons';
@@ -78,10 +78,9 @@ function RobotMarker({
       <g transform={`translate(${x} ${-y}) rotate(${headingDeg})`}>
         {/* 四边框架(描边不填充,长轴沿局部 +x 即航向) */}
         <rect x={-fl} y={-fw} width={fl * 2} height={fw * 2} rx={0.04} className="robot-body" />
-        {/* 四角 swerve 轮组 */}
+        {/* 四角 swerve 轮组（2026-08-30 用户指令:圆形轮,非方块） */}
         {([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const).map(([sx, sy]) => (
-          <rect key={`${sx}${sy}`} x={sx * podX - pod / 2} y={sy * podY - pod / 2}
-            width={pod} height={pod} rx={0.02} className="robot-pod" />
+          <circle key={`${sx}${sy}`} cx={sx * podX} cy={sy * podY} r={pod / 2} className="robot-pod" />
         ))}
         {/* 航向指示：车头短线（局部 +x 端） */}
         <line x1={fl} y1={0} x2={fl + 0.3} y2={0} className="heading" />
@@ -1020,9 +1019,11 @@ export function App() {
               方格纸只在编辑器画布(EditorCanvas)作为工作台参考 */}
           <FieldBackdrop map={fieldMap.map} />
           <rect x={-w / 2} y={-d / 2} width={w} height={d} className="stage-border" />
+          {/* 方格纸（2026-08-30 用户指令:2D 也要方格;单位随偏好,切换即时生效） */}
+          <FieldGrid w={w} d={d} unit={unit} />
           {/* 舞台尺寸标注（§2a:上缘=宽,左缘=深;随米/英尺偏好换算） */}
           <text x={0} y={-d / 2 - 0.22} textAnchor="middle" className="grid-label">
-            {(unit === 'm' ? w : w / FT_M).toFixed(1)} {unit}
+            {(unit === 'm' ? w : unit === 'ft' ? w / FT_M : w / IN_M).toFixed(1)} {unit}
           </text>
           <text
             x={-w / 2 - 0.35}
@@ -1031,7 +1032,7 @@ export function App() {
             transform={`rotate(-90 ${-w / 2 - 0.35} 0)`}
             className="grid-label"
           >
-            {(unit === 'm' ? d : d / FT_M).toFixed(1)} {unit}
+            {(unit === 'm' ? d : unit === 'ft' ? d / FT_M : d / IN_M).toFixed(1)} {unit}
           </text>
           {/* 编排路径不在演出 2D 视图画（2026-08-30 用户指令:删不知名轨迹,大舞台只留机器人;路径只在编辑器画布显示） */}
           {replayActive && replay.compare

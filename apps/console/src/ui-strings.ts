@@ -300,6 +300,7 @@ export const S = {
   unitSection: '单位',
   unitM: '米 (m)',
   unitFt: '英尺 (ft)',
+  unitIn: '英寸 (in)',
   unitHint: '场地网格与刻度的显示单位（内部坐标恒为米,不影响编排数据）。',
   themeSection: '外观',
   themeAuto: '跟随系统',

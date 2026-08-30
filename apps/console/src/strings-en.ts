@@ -295,6 +295,7 @@ export const EN: Strings = {
   unitSection: 'Units',
   unitM: 'Meters (m)',
   unitFt: 'Feet (ft)',
+  unitIn: 'Inches (in)',
   unitHint: 'Display unit for the field grid and ruler (internal coordinates stay in meters).',
   themeSection: 'Appearance',
   themeAuto: 'Follow system',

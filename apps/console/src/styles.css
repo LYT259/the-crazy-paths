@@ -1008,16 +1008,9 @@ button:disabled {
   margin-bottom: 0;
 }
 
-/* 场地地图（ADR-0008 §8.8）——底图/标签/管理窗 */
+/* 场地地图（ADR-0008 §8.8）——底图/标签/管理窗;FRC 空场的围栏 = 场界描边本身,无附加色带 */
 .field-image {
   opacity: 0.85;
-}
-
-/* 四周围栏墙（walls 标记,FRC 空场:顶视图 = 场界外侧厚描边框） */
-.field-wall {
-  fill: none;
-  stroke: var(--border-strong);
-  stroke-width: 0.14;
 }
 
 .field-tag-box {

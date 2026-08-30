@@ -212,6 +212,14 @@ export function Preferences({ fieldMap, open: openProp, onClose }: {
               >
                 {S.unitFt}
               </button>
+              <button
+                role="radio"
+                aria-checked={unit === 'in'}
+                className={unit === 'in' ? 'active' : ''}
+                onClick={() => setUnitPref('in')}
+              >
+                {S.unitIn}
+              </button>
             </div>
             <p className="prefs-hint">{S.unitHint}</p>
             <p className="prefs-section">{S.updSection}</p>
