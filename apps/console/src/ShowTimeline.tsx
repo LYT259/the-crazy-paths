@@ -98,9 +98,9 @@ export function ShowTimeline({ editor, playheadTShowUs, onSeek }: {
             >
               {/* 行基线 */}
               <line x1={0} x2={W} y1={top + BAR_Y} y2={top + BAR_Y} className="timeline-track" />
-              {/* 行标签（R01 式短号——§3c:队号 9001 是 DS 内部号,操作员叫的是 01/02） */}
+              {/* 行标签（01 式短号——§3c:队号 9001 是 DS 内部号,操作员叫的是 01/02） */}
               <text x={1.5} y={top + BAR_Y + 0.4} className={`timeline-label robot-path-${(idx % 6) + 1}`}>
-                R{String(path.robot % 100).padStart(2, '0')}
+                {String(path.robot % 100).padStart(2, '0')}
               </text>
               {/* 航点标记（选中行可拖;端点固定不可拖） */}
               {path.waypoints.map((wp, i) => {

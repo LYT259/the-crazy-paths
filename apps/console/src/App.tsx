@@ -92,7 +92,7 @@ function RobotMarker({
           {live ? '✓' : '✗'}
         </text>
         <text y={0.35} textAnchor="middle" className="np-name">
-          R{String(robot % 100).padStart(2, '0')}
+          {String(robot % 100).padStart(2, '0')}
         </text>
       </g>
     </g>
@@ -969,7 +969,7 @@ export function App() {
                   onChange={(e) => setFollowRobot(Number(e.target.value))}
                 >
                   {robots.map((r) => (
-                    <option key={r.robot} value={r.robot}>R{String(r.robot % 100).padStart(2, '0')}</option>
+                    <option key={r.robot} value={r.robot}>{String(r.robot % 100).padStart(2, '0')}</option>
                   ))}
                 </select>
               )}
@@ -1410,7 +1410,7 @@ export function App() {
                 onClick={() => { editor.selectRobot(p.robot); editor.selectWaypoint(null); }}
               >
                 <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={editor.selectedRobot === p.robot} />
-                R{String(p.robot % 100).padStart(2, '0')}
+                {String(p.robot % 100).padStart(2, '0')}
               </button>
             ))}
           </div>
@@ -1488,7 +1488,7 @@ export function App() {
               </button>
               <div className="card-row-top">
                 <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={r.live} />
-                <span className="card-team">R{String(r.robot % 100).padStart(2, '0')}</span>
+                <span className="card-team">{String(r.robot % 100).padStart(2, '0')}</span>
                 <span className={`card-state ${ds?.state === 'estopped' ? 'estop' : ''}`}>
                   {dsStateText(ds, r.live, r.health?.showState, S)}
                 </span>

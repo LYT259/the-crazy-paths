@@ -27,13 +27,13 @@ await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 await page.getByRole('button', { name: '演出', exact: true }).click();
 
-// ---- 1. 机器人名牌:✓ + R01~R06 ----
+// ---- 1. 机器人名牌:✓ + 01~06 ----
 await page.getByRole('button', { name: '2D' }).click(); // 默认 3D(§3a),名牌在 2D
 await page.waitForTimeout(600);
 const checks = await page.locator('.robot-nameplate .np-check').allTextContents();
 const names = await page.locator('.robot-nameplate .np-name').allTextContents();
 ok(`名牌 ✓ ${checks.filter((c) => c === '✓').length}/6 在线`, checks.filter((c) => c === '✓').length === 6);
-ok(`名牌名字 ${names.slice(0, 3).join(',')}…`, names.length === 6 && names[0] === 'R01' && names[5] === 'R06');
+ok(`名牌名字 ${names.slice(0, 3).join(',')}…`, names.length === 6 && names[0] === '01' && names[5] === '06');
 
 // ---- 2. 路径导出:编辑器三按钮 + 下载捕获 ----
 await page.getByRole('button', { name: '路径编辑' }).click();
