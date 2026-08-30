@@ -24,7 +24,7 @@ await page.waitForLoadState('domcontentloaded');
 // §1b 标题已删——语言指示锚点改用 header 智能体按钮文案
 const agentText = async () => (await page.locator('header .ai-open-btn').textContent()).trim();
 let lang = await agentText();
-ok('跟随系统:en-US 环境默认英文', lang === '✨ Agent', `lang="${lang}"`);
+ok('跟随系统:en-US 环境默认英文', lang === 'Agent', `lang="${lang}"`);
 
 // ---- 2. ⌘, 打开 Preferences ----
 await page.keyboard.press('Meta+,');
@@ -37,7 +37,7 @@ ok('Preferences 标题随语言(英文)', prefTitle === 'Settings', `title="${pr
 // ---- 3. 切简体:立即生效 ----
 await dialog.getByRole('radio', { name: '简体中文' }).click();
 lang = await agentText();
-ok('切简体:智能体按钮即时切换', lang === '✨ 智能体', `lang="${lang}"`);
+ok('切简体:智能体按钮即时切换', lang === '智能体', `lang="${lang}"`);
 const startBtn = await page.locator('header button.show-start').textContent().catch(() => null);
 ok('切简体:按钮文案（无后端面板时启动演出按钮存在）', startBtn === '启动演出', `btn="${startBtn}"`);
 
@@ -48,7 +48,7 @@ lang = await agentText();
 await page.keyboard.press('Escape');
 await page.getByRole('button', { name: '機器' }).click();
 const hint = await page.locator('.rm-title').textContent();
-ok('切繁体:智能体(繁化)', lang === '✨ 智慧體', `lang="${lang}"`);
+ok('切繁体:智能体(繁化)', lang === '智慧體', `lang="${lang}"`);
 ok('切繁体:提示文案已转换', /機|連|場|啟/.test(hint ?? ''), `hint="${hint?.slice(0, 30)}"`);
 
 // ---- 5. 持久化:reload 后保持繁体 ----
@@ -57,7 +57,7 @@ await page.waitForLoadState('domcontentloaded');
 lang = await agentText();
 const stored = await page.evaluate(() => localStorage.getItem('ghpaths.lang'));
 ok('持久化:localStorage=zh-TW', stored === 'zh-TW', `stored="${stored}"`);
-ok('持久化:reload 后仍繁体', lang === '✨ 智慧體', `lang="${lang}"`);
+ok('持久化:reload 后仍繁体', lang === '智慧體', `lang="${lang}"`);
 
 // ---- 6. reload 后弹窗已重置:⌘, 重开 + 跟随系统恢复 + Esc 关闭 ----
 // （reload 后界面仍是繁体——选项文案也是繁体,故按位置取第一项 = 跟随系统）
@@ -65,7 +65,7 @@ await page.keyboard.press('Meta+,');
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
 await dialog.locator('.prefs-options button').first().click();
 lang = await agentText();
-ok('恢复跟随系统:回到英文(en-US 环境)', lang === '✨ Agent', `lang="${lang}"`);
+ok('恢复跟随系统:回到英文(en-US 环境)', lang === 'Agent', `lang="${lang}"`);
 await page.keyboard.press('Escape');
 ok('Esc 关闭 Preferences', !(await dialog.isVisible().catch(() => false)));
 

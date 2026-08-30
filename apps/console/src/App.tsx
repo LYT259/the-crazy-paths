@@ -31,7 +31,7 @@ import { loadActive, saveActive, loadTargets, saveTargets, MAX_ROBOTS, type Robo
 import { useUnitPref, FT_M } from './unitPref';
 import { useResolvedTheme } from './themePref';
 import { useDryTest } from './dryTest';
-import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon } from './NavIcons';
+import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon, GearIcon, SparkIcon } from './NavIcons';
 // exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
 
 const RAD2DEG = 180 / Math.PI;
@@ -896,12 +896,12 @@ export function App() {
         {/* 智能体（§1c/§2b:VS Code 式置于顶栏右上,点击展开右侧并排侧栏） */}
         {!showPure && (
           <button className="ai-open-btn" title={S.aiPanel} onClick={() => setAiOpen(true)}>
-            ✨ {S.aiPanel}
+            <SparkIcon /> {S.aiPanel}
           </button>
         )}
-        {/* Preferences 入口（§1b:标题删除后改挂 header 右端;⌘, 仍可用） */}
+        {/* Preferences 入口（§1b:标题删除后改挂 header 右端;⌘, 仍可用;SVG 齿轮与 agent 面板同源） */}
         <button className="prefs-btn" title={S.prefTitle} aria-label={S.prefs} onClick={() => setPrefsOpen(true)}>
-          ⚙
+          <GearIcon />
         </button>
       </header>
 
