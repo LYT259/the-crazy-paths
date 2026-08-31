@@ -252,6 +252,11 @@ export function App() {
   const [obstacleMode, setObstacleMode] = useState(false);
   /** AI 助手面板（§10.18 v1.17） */
   const [aiOpen, setAiOpen] = useState(false);
+  /** agent 面板高度（拖拽顶边把手调整;null = 满高） */
+  const [aiPanelH, setAiPanelH] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem('ghpaths.ai.panelH'));
+    return Number.isFinite(v) && v >= 320 ? v : null;
+  });
   const [firstRun, setFirstRun] = useState(shouldShowFirstRun);
   const editorFileRef = useRef<HTMLInputElement | null>(null);
   const [editorMsg, setEditorMsg] = useState<string | null>(null);
@@ -305,8 +310,8 @@ export function App() {
         return;
       }
       if (e.key !== 'Escape') return;
-      // Esc 分层:配置弹层 > agent 设置层 > composer 加号菜单 > 关面板——下层开着时面板不动
-      if (document.querySelector('.prefs-overlay, .ai-config, .ai-plus-menu')) return;
+      // Esc 分层:配置弹层 > agent 设置层 > 菜单(加号/下拉) > 关面板——下层开着时面板不动
+      if (document.querySelector('.prefs-overlay, .ai-config, .ai-menu')) return;
       setZoomed(false);
       setAiOpen(false);
     };
@@ -895,8 +900,8 @@ export function App() {
         )}
         {/* 智能体（§1c/§2b:VS Code 式置于顶栏右上,点击展开右侧并排侧栏） */}
         {!showPure && (
-          <button className="ai-open-btn" title={S.aiPanel} onClick={() => setAiOpen(true)}>
-            <SparkIcon /> {S.aiPanel}
+          <button className="ai-open-btn" title={S.aiPanel} aria-label={S.aiPanel} onClick={() => setAiOpen(true)}>
+            <SparkIcon />
           </button>
         )}
         {/* Preferences 入口（§1b:标题删除后改挂 header 右端;⌘, 仍可用;SVG 齿轮与 agent 面板同源） */}
@@ -1578,9 +1583,34 @@ export function App() {
       )}
       {firstRun && <FirstRunGuide onClose={() => setFirstRun(false)} />}
       </div>
-      {/* AI 侧栏（§4a:并排展开,不悬浮遮罩）;Preferences 藏在标题后（§1b）;场地走 rail（§1d-1） */}
+      {/* AI 侧栏（2026-08-30 重做:入口纯图标;顶边拖拽把手可上下调整对话区高度,高度记忆） */}
       {aiOpen && (
-        <aside className="ai-drawer" role="dialog" aria-label={S.aiPanel}>
+        <aside
+          className="ai-drawer"
+          role="dialog"
+          aria-label={S.aiPanel}
+          style={aiPanelH ? { height: aiPanelH } : undefined}
+        >
+          <div
+            className="ai-resize"
+            role="separator"
+            aria-orientation="horizontal"
+            title={S.aiPanel}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (e.buttons !== 1) return;
+              const h = Math.min(window.innerHeight, Math.max(320, window.innerHeight - e.clientY));
+              setAiPanelH(h);
+            }}
+            onPointerUp={() => {
+              try { localStorage.setItem('ghpaths.ai.panelH', String(aiPanelH ?? window.innerHeight)); } catch { /* */ }
+            }}
+          >
+            <span className="ai-resize-grip" />
+          </div>
           <AiPanel ctx={aiCtx} onClose={() => setAiOpen(false)} />
         </aside>
       )}

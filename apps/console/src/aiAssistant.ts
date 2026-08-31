@@ -16,11 +16,23 @@
  * 供应商预设:智谱（Z.ai）/ DeepSeek（深度求索）/ Kimi（月之暗面）/ Claude（Anthropic）/ OpenAI(含 Codex 模型线) / 自定义 Base URL(Ollama 本地)。
  */
 
-/** AI 审批分级（§10.18 v1.17:Codex suggest/auto-edit/full-auto → AI 编辑三档） */
+/** AI 审批分级（2026-08-30 重设计:对齐 Codex/Claude Code 梯队——只读/自动/YOLO/完全访问）。
+ *  安全红线不变:急停/使能/开演/停止等安全链操作不在 AI 命令集,任何档位都碰不到。 */
 export type AiApprovalLevel =
-  | 'suggest'    // 提议-人确认（默认）:AI 提出操作,人点确认才执行
-  | 'auto-edit'  // 低风险自动应用:rename/export/query 等只读或可逆操作
-  | 'full-auto'; // 高危也自动（不推荐;改路径几何跳过人确认）
+  | 'read-only'  // 只读:查询/导出自动;修改类只给建议不落地
+  | 'auto'       // 自动（默认）:查询/导出自动,改动逐步确认
+  | 'yolo'       // YOLO:命令集内全部自动,无确认弹窗
+  | 'full';      // 完全访问:YOLO 一切 + 解除演出态编辑锁——agent 想操作什么就操作什么
+
+/** 档位展示顺序（UI 与文案键对应） */
+export const AI_TIER_ORDER: AiApprovalLevel[] = ['read-only', 'auto', 'yolo', 'full'];
+
+/** 旧档位值迁移（suggest/auto-edit/full-auto → 新四档）;从未设置与未知值 → 默认「自动」 */
+export function migrateApproval(v: string | null): AiApprovalLevel {
+  if (v === 'read-only' || v === 'auto' || v === 'yolo' || v === 'full') return v;
+  if (v === 'auto-edit' || v === 'full-auto') return 'yolo'; // 旧两档都是"全部自动"
+  return 'auto'; // 未设置(默认)/旧 suggest/未知
+}
 
 /** 操作风险等级（与审批分级联动） */
 export type AiRisk = 'low' | 'high';
@@ -41,16 +53,14 @@ export interface AiConfig {
   model: string;
 }
 
-/** 供应商预设（2026-08-30 逐家官方文档复核;品牌名一律「产品（公司）」格式:
- *  智谱=Z.ai、月之暗面=Moonshot AI、深度求索=DeepSeek、Anthropic 的 API 产品=Claude、Codex=OpenAI 模型线。
- *  模型清单与各家当前在售 API 对齐——GLM-5.3/5.3-Flash 已上线;DeepSeek 旧名 deepseek-chat/reasoner
- *  2026-07-24 停用→V4 系;Kimi K3 上线(k2.5/moonshot-v1 8-31 下线);Claude 5 系;OpenAI GPT-5.6 系。 */
+/** 供应商预设（2026-08-30 重排:国际优先、组内旗舰优先——用户指令 8b;
+ *  品牌名「产品（公司）」格式,模型清单与各家 2026-08 在售 API 对齐）。 */
 export const AI_PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; models: string[] }> = [
-  { id: 'glm', label: '智谱（Z.ai）', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-5.3', models: ['glm-5.3', 'glm-5.3-flash', 'glm-5.2', 'glm-4.6'] },
-  { id: 'deepseek', label: 'DeepSeek（深度求索）', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-v4-flash', models: ['deepseek-v4-flash', 'deepseek-v4-pro'] },
-  { id: 'kimi', label: 'Kimi（月之暗面）', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k3', models: ['kimi-k3', 'kimi-latest'] },
-  { id: 'anthropic', label: 'Claude（Anthropic）', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5', models: ['claude-fable-5', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5'] },
   { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5.6-sol', models: ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.3-codex'] },
+  { id: 'anthropic', label: 'Claude（Anthropic）', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5', models: ['claude-fable-5', 'claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5'] },
+  { id: 'deepseek', label: 'DeepSeek（深度求索）', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-v4-flash', models: ['deepseek-v4-pro', 'deepseek-v4-flash'] },
+  { id: 'glm', label: '智谱（Z.ai）', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-5.3', models: ['glm-5.3', 'glm-5.3-flash', 'glm-5.2', 'glm-4.6'] },
+  { id: 'kimi', label: 'Kimi（月之暗面）', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k3', models: ['kimi-k3', 'kimi-latest'] },
   { id: 'custom', label: '自定义（Ollama）', baseUrl: 'http://localhost:11434/v1', model: 'qwen3', models: [] },
 ];
 
@@ -113,15 +123,19 @@ export function executeAiTool(
     onExportPath: (robot: number, fmt: string) => string | null;
   },
 ): string {
-  // 安全门 ②:演出态/模式锁下禁一切编辑
-  if (ctx.showPhase !== 'idle' || ctx.showMode) {
+  // 安全门 ②:演出态/模式锁下禁一切编辑——仅「完全访问」解除此锁（agent 想操作什么就操作什么）。
+  // 安全链（急停/使能/开演）不在命令集中,任何档位都到不了这里。
+  if (ctx.approvalLevel !== 'full' && (ctx.showPhase !== 'idle' || ctx.showMode)) {
     return '安全门:演出进行中或演出模式锁开启,AI 编辑被拒绝。';
   }
-  // 审批分级（§10.18 v1.17）:high 风险操作在 suggest 档须人确认——此处返回提议标记,
-  // 由对话 UI 弹确认;auto-edit/high + full-auto 直接执行
   const tool = AI_TOOLS.find((t) => t.name === call.name);
-  if (tool && tool.risk === 'high' && ctx.approvalLevel === 'suggest') {
-    return '__NEEDS_CONFIRM__'; // 对话 UI 拦截并弹确认
+  // 只读档:高危操作只给建议不落地
+  if (tool && tool.risk === 'high' && ctx.approvalLevel === 'read-only') {
+    return `只读模式:${call.name} 未执行(仅建议)。切到「自动」或更高档位才会落地。`;
+  }
+  // 自动档:高危操作须人确认——返回提议标记,由对话 UI 弹确认
+  if (tool && tool.risk === 'high' && ctx.approvalLevel === 'auto') {
+    return '__NEEDS_CONFIRM__';
   }
   let args: Record<string, unknown>;
   try {
