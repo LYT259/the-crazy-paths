@@ -40,8 +40,10 @@ function readFieldPref(): FieldPref {
   }
 }
 
-export function Preferences({ fieldMap, open: openProp, onClose }: {
+export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTestOff }: {
   fieldMap: FieldMapApi;
+  /** §10.21:关闭干测试锁改走解除仪式（双确认+条件清单）;不传则直接关（兼容旧调用） */
+  onRequestDryTestOff?: () => void;
   /** 受控模式（§1b:标题点击驱动,自带 ⚙ 按钮不渲染）;缺省 = 自带按钮的自包含模式 */
   open?: boolean;
   onClose?: () => void;
@@ -148,7 +150,7 @@ export function Preferences({ fieldMap, open: openProp, onClose }: {
                 role="radio"
                 aria-checked={!dryTest}
                 className={!dryTest ? 'active' : ''}
-                onClick={() => setDryTest(false)}
+                onClick={() => (onRequestDryTestOff ? onRequestDryTestOff() : setDryTest(false))}
               >
                 {S.dryOff}
               </button>

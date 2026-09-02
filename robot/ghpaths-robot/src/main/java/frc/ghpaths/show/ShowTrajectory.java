@@ -79,6 +79,11 @@ public final class ShowTrajectory {
      * ——语义与 sim 的分段线性一致,不引入跨段耦合。
      */
     public static ShowTrajectory from(RobotPath path) {
+        return from(path, SafetyLadder.MAX_SCALE);
+    }
+
+    /** §10.21:vmax/amax × 阶梯限幅系数（P1 5%/P2 25%/P3 100%——机器人端执行硬限幅） */
+    public static ShowTrajectory from(RobotPath path, double scale) {
         List<PathWaypoint> wps = path.waypoints;
         if (wps == null || wps.size() < 2) {
             throw new IllegalArgumentException("轨迹至少需要 2 个航点");
@@ -90,15 +95,15 @@ public final class ShowTrajectory {
             PathWaypoint b = wps.get(i);
             double budgetS = (b.tShowUs - a.tShowUs) / 1e6;
             double lengthM = dist(a, b);
-            segs.add(planSegment(warnings, segs.size(), a, b, budgetS, lengthM));
+            segs.add(planSegment(warnings, segs.size(), a, b, budgetS, lengthM, scale));
         }
         return new ShowTrajectory(segs, warnings);
     }
 
     private static Segment planSegment(List<String> warnings, int idx, PathWaypoint a, PathWaypoint b,
-                                       double budgetS, double lengthM) {
-        final double vmax = Constants.MAX_SPEED_MPS;
-        final double amax = Constants.MAX_ACCEL_MPSS;
+                                       double budgetS, double lengthM, double scale) {
+        final double vmax = Constants.MAX_SPEED_MPS * scale;
+        final double amax = Constants.MAX_ACCEL_MPSS * scale;
         if (budgetS <= 0) {
             throw new IllegalArgumentException("航点时间必须严格递增（段 " + idx + "）");
         }

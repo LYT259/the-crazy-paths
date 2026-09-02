@@ -33,13 +33,21 @@ export function buildPreflight(opts: {
   /** 闸门升级（§10.7-3）:磁盘剩余 GB + 各机就位（距路径起点 ≤0.15m） */
   diskFreeGb?: number;
   robotsAtStart?: number;
+  /** §10.21 首使能安全阶梯当前档 */
+  ladderLevel?: string;
 }): PfCheck[] {
-  const { S, multiDsConnected, robots, dsMap, fieldName, show, violations, recording, pendingLines, exported, diskFreeGb, robotsAtStart } = opts;
+  const { S, multiDsConnected, robots, dsMap, fieldName, show, violations, recording, pendingLines, exported, diskFreeGb, robotsAtStart, ladderLevel } = opts;
   const checks: PfCheck[] = [];
 
   checks.push({
     state: multiDsConnected ? 'ok' : 'fail',
     label: S.pfMultiDs,
+  });
+
+  // §10.21:Preflight 显示当前安全阶梯档位（P1 5%/P2 25%/P3 100%）
+  checks.push({
+    state: 'ok',
+    label: S.pfLadder(ladderLevel ?? 'P1'),
   });
 
   const live = robots.filter((r) => r.live).length;

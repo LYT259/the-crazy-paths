@@ -31,6 +31,8 @@ import { loadActive, saveActive, loadTargets, saveTargets, MAX_ROBOTS, type Robo
 import { useUnitPref, FT_M, IN_M } from './unitPref';
 import { useResolvedTheme } from './themePref';
 import { useDryTest } from './dryTest';
+import { useLadder, setLadder, auditLadder, LADDER_SCALE, type LadderLevel } from './useLadder';
+import { LadderCeremony } from './LadderCeremony';
 import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon, GearIcon, SparkIcon } from './NavIcons';
 // exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
 
@@ -241,6 +243,11 @@ export function App() {
   const themeDark = useResolvedTheme() === 'dark';
   /** 干测试锁（2026-08-29 用户指令:台架期锁死一切使能路径;急停/断开不受限） */
   const dryTest = useDryTest();
+  /** 首使能安全阶梯（§10.21）;armed/running 禁升降由下方闸门保证 */
+  const ladder = useLadder();
+  const [ceremonyOpen, setCeremonyOpen] = useState(false);
+  const [ladderConfirm, setLadderConfirm] = useState<LadderLevel | null>(null);
+
   const [preflightOpen, setPreflightOpen] = useState(false);
   /** 演出模式锁（§10.7-1 + §3a:开演自动进入,回 idle 自动退出）:强制 1.0×、禁编辑/调参、急停放大 */
   const [showMode, setShowMode] = useState(false);
@@ -260,7 +267,8 @@ export function App() {
   const [firstRun, setFirstRun] = useState(shouldShowFirstRun);
   const editorFileRef = useRef<HTMLInputElement | null>(null);
   const [editorMsg, setEditorMsg] = useState<string | null>(null);
-  const { robots, sendCommand, publishClock } = useRobots({
+  
+  const { robots, sendCommand, publishClock, publishLadder } = useRobots({
     teams: activeRobots,
     targets,
     enabled,
@@ -335,6 +343,22 @@ export function App() {
   };
   const activeShow = editor.show;
   const editorPaths = useMemo(() => new Map(editor.show.paths.map((p) => [p.robot, p])), [editor.show]);
+
+  // §10.21 阶梯广播：变更即发 + 1Hz 重播（迟到连入的机器人也能拿到当前档）;启动记 boot 审计
+  useEffect(() => {
+    auditLadder('boot', ladder);
+    const publish = (): void => publishLadder(LADDER_SCALE[ladder]);
+    publish();
+    const iv = setInterval(publish, 1000);
+    return () => clearInterval(iv);
+  }, [ladder, publishLadder]);
+
+  /** 升降档（§10.21:armed/running 禁变由按钮 disabled 保证;录制中同步入演出日志） */
+  const changeLadder = (level: LadderLevel, event: 'up' | 'down'): void => {
+    setLadder(level, event);
+    recorder.pushLadder(level, event);
+  };
+
   const show = useShow(publishClock, sendCommand, teams, activeShow.durationShowUs, activeShow.id, recorder.pushShowEvent, editorPaths);
   const removeRobot = (team: number): void => {
     if (show.phase !== 'idle' || activeRobots.length <= 1) return;
@@ -943,8 +967,34 @@ export function App() {
             exported: recorder.exported,
             diskFreeGb: diskFreeGb ?? undefined,
             robotsAtStart: atStartCount,
+            ladderLevel: ladder,
           })}
         />
+      )}
+      {preflightOpen && !editMode && !replayActive && !showPure && (
+        <div className="ladder-bar">
+          <span className={`ladder-badge ladder-${ladder}`}>
+            {S.ladTitle} {ladder} · {Math.round(LADDER_SCALE[ladder] * 100)}%
+          </span>
+          {ladder !== 'P3' && (
+            <button
+              disabled={show.phase !== 'idle'}
+              title={show.phase !== 'idle' ? S.ladLockedRunning : undefined}
+              onClick={() => setLadderConfirm(ladder === 'P1' ? 'P2' : 'P3')}
+            >
+              {ladder === 'P1' ? S.ladUpP2 : S.ladUpP3}
+            </button>
+          )}
+          {ladder !== 'P1' && (
+            <button
+              disabled={show.phase !== 'idle'}
+              title={show.phase !== 'idle' ? S.ladLockedRunning : undefined}
+              onClick={() => changeLadder('P1', 'down')}
+            >
+              {S.ladDown}
+            </button>
+          )}
+        </div>
       )}
 
       {/* canvas-bar + 画布 + 图表只属演出视图（§1d:机器视图不再夹着画布）;纯净页只留画布 */}
@@ -1581,6 +1631,21 @@ export function App() {
         </div>
       </section>
       )}
+      {ladderConfirm && (
+        <div className="prefs-overlay" onClick={() => setLadderConfirm(null)}>
+          <div className="prefs-card" role="dialog" aria-modal="true" aria-label={S.ladConfirmTitle} onClick={(e) => e.stopPropagation()}>
+            <h2>{S.ladConfirmTitle}</h2>
+            <p className="prefs-hint">{S.ladConfirmBody(ladderConfirm, Math.round(LADDER_SCALE[ladderConfirm] * 100))}</p>
+            <div className="prefs-options">
+              <button className="show-start" onClick={() => { changeLadder(ladderConfirm, 'up'); setLadderConfirm(null); }}>
+                {S.ladConfirmYes}
+              </button>
+              <button onClick={() => setLadderConfirm(null)}>{S.ladConfirmNo}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {ceremonyOpen && <LadderCeremony onDone={() => setCeremonyOpen(false)} />}
       {firstRun && <FirstRunGuide onClose={() => setFirstRun(false)} />}
       </div>
       {/* AI 侧栏（2026-08-30 重做:入口纯图标;顶边拖拽把手可上下调整对话区高度,高度记忆） */}
@@ -1614,7 +1679,12 @@ export function App() {
           <AiPanel ctx={aiCtx} onClose={() => setAiOpen(false)} />
         </aside>
       )}
-      <Preferences fieldMap={fieldMap} open={prefsOpen} onClose={() => setPrefsOpen(false)} />
+      <Preferences
+        fieldMap={fieldMap}
+        open={prefsOpen}
+        onClose={() => setPrefsOpen(false)}
+        onRequestDryTestOff={() => { setPrefsOpen(false); setCeremonyOpen(true); }}
+      />
       <FieldMapDialog fieldMap={fieldMap} open={mapDlgOpen} onClose={() => setMapDlgOpen(false)} />
     </main>
   );

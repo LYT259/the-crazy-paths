@@ -44,6 +44,8 @@ export interface RobotConnection {
   sendCommand(cmd: ShowCommand): void;
   /** 广播演出时钟样本（发布到该机器人的 /ghpaths/clock） */
   publishClock(sample: ShowClockSample): void;
+  /** 首使能安全阶梯限幅系数广播（§10.21;机器人端未收到默认 5%） */
+  publishLadder(scale: number): void;
 }
 
 export interface NtLink {
@@ -149,6 +151,10 @@ class RobotConnectionImpl implements RobotConnection {
 
   publishClock(sample: ShowClockSample): void {
     this.client.publishJson(ntTopics.clock, JSON.stringify(sample));
+  }
+
+  publishLadder(scale: number): void {
+    this.client.publishNumber(ntTopics.ladder, scale);
   }
 
   private dispatch(topicName: string, tsUs: number, value: unknown): void {

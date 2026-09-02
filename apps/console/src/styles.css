@@ -2513,3 +2513,48 @@ header .badge {
 }
 
 /* 底部状态栏已移除（§3a:演出页=大舞台;在线数在机器视图,急停告示进 header badge） */
+
+/* §10.21 首使能安全阶梯:P1/P2 限制中(琥珀提示)、P3 全性能(绿);仪式弹窗条件清单 */
+.ladder-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  flex-wrap: wrap;
+}
+
+.ladder-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.ladder-P1 { color: var(--warn); border-color: var(--warn-border); }
+.ladder-P2 { color: var(--warn); border-color: var(--warn-border); }
+.ladder-P3 { color: var(--ok); border-color: var(--ok-border); }
+
+.lc-warning {
+  color: var(--bad);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lc-conditions {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lc-conditions label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+}

@@ -24,6 +24,8 @@ public final class ShowCoordinator {
     private final ShowCommandReceiver cmd;
     private final TelemetryPublisher telemetry;
     private final DriveInterface drive;
+    /** §10.21 首使能安全阶梯（未收到演控样本默认 P1 5%——失效取最保守） */
+    private final SafetyLadder ladder;
 
     /** 当前轨迹（arm 装载;null = 未装载） */
     private ShowTrajectory trajectory;
@@ -37,6 +39,7 @@ public final class ShowCoordinator {
         NetworkTableInstance nt = NetworkTableInstance.getDefault();
         this.clock = new ShowClock(nt);
         this.cmd = new ShowCommandReceiver(nt);
+        this.ladder = new SafetyLadder(nt);
         this.telemetry = telemetry;
         // Phase 0 台架:无真实驱动;arm 时重置到路径起点（sim 同语义——就位检查照常走）
         this.drive = new KinematicDrive(0, 0, 0);
@@ -46,6 +49,10 @@ public final class ShowCoordinator {
     public void tick() {
         clock.tick();
         cmd.tick();
+        // §10.21:伺服限幅随阶梯档同步（每拍,演控 1Hz 重播;armed/running 档位冻结由演控保证）
+        if (drive instanceof KinematicDrive k) {
+            k.applyScale(ladder.scale());
+        }
 
         // 状态转换联动：stop → 清时钟锚点（主控随后发归零时钟,按全新首样接受）;
         //              arm → 复位时钟故障 + 装载轨迹并把驱动放到路径起点
@@ -111,7 +118,8 @@ public final class ShowCoordinator {
     /** arm 装载:构建限幅轨迹;台架语义把驱动位姿放到路径起点
      *  （真机由操作员推到起点,就位检查把关——arm 不 teleport 真机）。 */
     private void armTrajectory(RobotPath path) {
-        trajectory = ShowTrajectory.from(path);
+        // §10.21:规划限幅 × 阶梯系数（P1=5% 只验链路与极低速动向）
+        trajectory = ShowTrajectory.from(path, ladder.scale());
         for (String w : trajectory.warnings()) {
             System.out.println("[ghpaths] 轨迹告警: " + w);
         }

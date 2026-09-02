@@ -21,6 +21,8 @@ export interface Recorder {
   pushNote: (tShowUs: number, text: string) => void;
   pushDs: (team: RobotId, state: 'disabled' | 'enabled' | 'estopped', linked: boolean, batteryVolts: number) => void;
   pushShowEvent: (event: 'start' | 'hold' | 'resume' | 'stop' | 'ended') => void;
+  /** §10.21:安全阶梯变更入演出日志（录制中才落盘;常态走 useLadder 审计环） */
+  pushLadder: (level: 'P1' | 'P2' | 'P3', event: 'up' | 'down') => void;
   /** 导出 JSONL 文本（调用方负责触发下载） */
   exportText: () => string | null;
 }
@@ -120,6 +122,13 @@ export function useRecorder(): Recorder {
     [append],
   );
 
+  const pushLadder = useCallback(
+    (level: 'P1' | 'P2' | 'P3', event: 'up' | 'down'): void => {
+      append({ type: 'ladder', tRecMs: performance.now(), level, event });
+    },
+    [append],
+  );
+
   const exportText = useCallback((): string | null => {
     if (linesRef.current.length === 0) return null;
     exportedRef.current = true;
@@ -140,6 +149,7 @@ export function useRecorder(): Recorder {
     pushNote,
     pushDs,
     pushShowEvent,
+    pushLadder,
     exportText,
   };
 }

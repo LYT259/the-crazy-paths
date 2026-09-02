@@ -70,7 +70,7 @@ export class Nt4Client {
    * 待发值（时间同步前 / 断线期间缓存），每个 pubuid 一个 FIFO 队列——
    * 命令有序（arm→start 不得被合并覆盖）；每队列限长防积压。
    */
-  private readonly pendingValues = new Map<number, Array<[number, string]>>();
+  private readonly pendingValues = new Map<number, Array<[number, string | number]>>();
   private timeSynced = false;
   private controlReplayed = false;
   private bestRttUs = Number.POSITIVE_INFINITY;
@@ -135,7 +135,22 @@ export class Nt4Client {
     this.sendValue(pubuid, TYPE_CODES[effective] ?? 5, jsonString);
   }
 
-  private sendValue(pubuid: number, typeCode: number, value: string): void {
+  /**
+   * 发布一个 double 值（§10.21 安全阶梯限幅系数等标量;msgpack 按数值编码）。
+   */
+  publishNumber(topicName: string, value: number): void {
+    let pubuid = this.pubuidByTopic.get(topicName);
+    if (pubuid === undefined) {
+      pubuid = this.nextPubuid++;
+      this.publications.set(pubuid, { name: topicName, type: 'double' });
+      this.pubuidByTopic.set(topicName, pubuid);
+      this.sendJson({ method: 'publish', params: { name: topicName, pubuid, type: 'double', properties: {} } });
+    }
+    const effective = this.publications.get(pubuid)?.wireType ?? 'double';
+    this.sendValue(pubuid, TYPE_CODES[effective] ?? 1, value);
+  }
+
+  private sendValue(pubuid: number, typeCode: number, value: string | number): void {
     if (this.status !== 'connected' || !this.timeSynced) {
       const queue = this.pendingValues.get(pubuid) ?? [];
       queue.push([typeCode, value]);

@@ -43,6 +43,25 @@ export interface RobotHealth {
 /** 演出时钟样本失效时限：超过即视为断时钟，机器人停止（robot/README 约束） */
 export const SHOW_CLOCK_TIMEOUT_MS = 750;
 
+/**
+ * 首使能安全阶梯（§10.21 v1.24/ADR-0023）：全局速度/加速度限幅系数。
+ * 演控广播（复用时钟倍率机制——全局标量、机器人端执行硬限幅）；
+ * 机器人端**未收到样本时默认 P1（5%）**——失效方向取最保守档。
+ * 解锁仪式后自动进 P1，不存在直接全性能路径；armed/running 态禁止升降档。
+ */
+export const LADDER_LEVELS = ['P1', 'P2', 'P3'] as const;
+export type LadderLevel = (typeof LADDER_LEVELS)[number];
+
+export const LADDER_SCALE: Record<LadderLevel, number> = {
+  P1: 0.05,
+  P2: 0.25,
+  P3: 1.0,
+};
+
+export function isLadderLevel(v: unknown): v is LadderLevel {
+  return v === 'P1' || v === 'P2' || v === 'P3';
+}
+
 /** 演控 → 机器人的演出命令。设计为幂等、可安全重放（NT4 至少一次语义）。
  *  arm.path 携带编辑器编辑的本机路径（RobotShowPath JSON;路径部署的轻量版——
  *  真机收到后直接装载,无需文件分发。无 path 时机器人用内置/本地默认路径）。 */
@@ -73,6 +92,8 @@ export const ntTopics = {
   health: (robot: RobotId) => `/ghpaths/${robot}/health`,
   command: (robot: RobotId) => `/ghpaths/${robot}/cmd`,
   clock: '/ghpaths/clock',
+  /** 首使能安全阶梯限幅系数（§10.21:double 0.05/0.25/1.0,机器人端未收到默认 0.05） */
+  ladder: '/ghpaths/safety/ladder',
   /** 机构组件姿态数组（报告 §8.2;AS Custom Assets 的 Pose3d 约定——与 .glb 模型组件一一对应） */
   componentPoses: (robot: RobotId) => `/ghpaths/${robot}/componentPoses`,
   /** 机构遥测通道（炮塔电压/速度等;真机按机构扩展通道名） */
@@ -150,6 +171,7 @@ export const MULTI_DS_CONTROL_PORT = 5899;
 export type ShowLogRecord =
   | { type: 'meta'; v: 1; recordedAt: string; teams: RobotId[]; showId: string | null }
   | { type: 'show'; tRecMs: number; event: 'start' | 'hold' | 'resume' | 'stop' | 'ended' }
+  | { type: 'ladder'; tRecMs: number; level: LadderLevel; event: 'ceremony' | 'up' | 'down' | 'boot' }
   | {
       type: 'pose';
       tRecMs: number;

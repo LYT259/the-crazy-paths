@@ -80,6 +80,7 @@ export function useRobots(
   robots: RobotState[];
   sendCommand: (robot: RobotId, cmd: UiCommand) => void;
   publishClock: (sample: ShowClockSample) => void;
+  publishLadder: (scale: number) => void;
 } {
   const { teams, targets, enabled } = opts;
   // publishClock 每次 render 都是稳定引用（只读 refs），可安全传入其它 hook
@@ -222,5 +223,11 @@ export function useRobots(
       entry.conn?.publishClock(sample);
     }
   });
-  return { robots, sendCommand, publishClock: publishClockRef.current };
+  /** 广播安全阶梯限幅系数（§10.21;与时钟同拓扑,引用稳定） */
+  const publishLadderRef = useRef<(scale: number) => void>((scale: number) => {
+    for (const entry of entriesRef.current.values()) {
+      entry.conn?.publishLadder(scale);
+    }
+  });
+  return { robots, sendCommand, publishClock: publishClockRef.current, publishLadder: publishLadderRef.current };
 }

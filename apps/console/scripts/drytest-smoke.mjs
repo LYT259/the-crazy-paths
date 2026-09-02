@@ -45,12 +45,18 @@ await page.locator('.editor-bar').waitFor();
 ok('部署排练禁用', await page.getByRole('button', { name: /部署排练/ }).isDisabled());
 ok('一键回位禁用', await page.getByRole('button', { name: /一键回位/ }).isDisabled());
 
-// ---- 4. Preferences 关锁 → 恢复 ----
+// ---- 4. Preferences 关锁 → 恢复（§10.21:关锁改走解除仪式——四条件+双确认;ladder-smoke 详测仪式本体） ----
 await page.keyboard.press('Meta+,');
 const dialog = page.locator('.prefs-card');
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
 await dialog.getByRole('radio', { name: '关闭' }).click();
-await page.waitForTimeout(200);
+await page.locator('.ladder-ceremony').waitFor({ timeout: 3000 });
+const boxes = page.locator('.lc-conditions input[type="checkbox"]');
+for (let i = 0; i < await boxes.count(); i++) await boxes.nth(i).check();
+const confirmBtn = page.locator('.ladder-ceremony .prefs-options button').first();
+await confirmBtn.click();
+await confirmBtn.click();
+await page.waitForTimeout(300);
 ok('徽章消失', (await page.locator('header .badge.dry-badge').count()) === 0);
 ok('启动演出恢复', await startBtn.isEnabled());
 

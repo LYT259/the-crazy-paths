@@ -26,17 +26,25 @@ public final class KinematicDrive implements ShowCoordinator.DriveInterface {
 
     private double xM, yM, headingRad;
     private double velocityMps;
-    private final double maxSpeed, maxAccel;
 
     public KinematicDrive(double startX, double startY, double startHeadingRad) {
         this(startX, startY, startHeadingRad, Constants.MAX_SPEED_MPS, Constants.MAX_ACCEL_MPSS);
     }
+
+    private double maxSpeed, maxAccel;
 
     KinematicDrive(double startX, double startY, double startHeadingRad, double maxSpeed, double maxAccel) {
         xM = startX; yM = startY; headingRad = startHeadingRad;
         velocityMps = 0;
         this.maxSpeed = maxSpeed;
         this.maxAccel = maxAccel;
+    }
+
+    /** §10.21 安全阶梯:伺服限幅随档位缩放（规划与伺服双重限幅的下游侧） */
+    public void applyScale(double scale) {
+        double s = SafetyLadder.clamp(scale);
+        this.maxSpeed = Constants.MAX_SPEED_MPS * s;
+        this.maxAccel = Constants.MAX_ACCEL_MPSS * s;
     }
 
     @Override

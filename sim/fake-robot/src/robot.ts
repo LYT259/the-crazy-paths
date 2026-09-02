@@ -33,6 +33,8 @@ export class FakeRobot {
   private fault: string | null = null;
   private clock: { tShowUs: number; running: boolean; arrivalMs: number } | null = null;
   private lastTShowUs = 0;
+  /** §10.21 安全阶梯限幅系数（未收到演控样本默认 5%——失效取最保守;演出运动按此缩放时间） */
+  private ladderScale = 0.05;
   private curPose: [number, number, number];
   private mechTick = 0;
   private hwSent = false;
@@ -55,6 +57,12 @@ export class FakeRobot {
       port: opts.port,
       host: opts.host,
       onClientJson: (name, value) => this.onClientJson(name, value),
+      onClientValue: (name, value) => {
+        // §10.21 安全阶梯:double 系数（clamp 0.05~1,坏数据不放大性能）
+        if (name === ntTopics.ladder && typeof value === 'number') {
+          this.ladderScale = Math.max(0.05, Math.min(1, Number.isFinite(value) ? value : 0.05));
+        }
+      },
     });
   }
 
@@ -194,7 +202,8 @@ export class FakeRobot {
     } else if (this.showPath !== null && moving) {
       // 演出时钟驱动：样本间隔内本地推进，保持 20Hz 平滑
       this.lastTShowUs = this.clock!.tShowUs + (performance.now() - this.clock!.arrivalMs) * 1000;
-      const p = poseOnPathAt(this.showPath, this.lastTShowUs);
+      // §10.21:采样时刻 × 阶梯系数——5% 档 = 以 5% 速率沿路径推进（链路与极低速验证形态）
+      const p = poseOnPathAt(this.showPath, this.lastTShowUs * this.ladderScale);
       if (p) this.curPose = [p.x, p.y, p.heading];
     }
     // 其余情况：就地保持（idle/stopped/held/断时钟/跳变/未使能——安全方向一律不动）
