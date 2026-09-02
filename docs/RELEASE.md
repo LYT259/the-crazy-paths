@@ -17,7 +17,7 @@
 ## 渠道二:终端一行安装（零弹窗）
 
 ```bash
-curl -L https://github.com/GH-FRC/GHPaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
+curl -L https://github.com/GH-FRC/ghpaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
   && hdiutil attach /tmp/ghpaths.dmg -nobrowse -quiet \
   && cp -R "/Volumes/GHPaths/GHPaths.app" /Applications/ \
   && hdiutil detach "/Volumes/GHPaths" -quiet \

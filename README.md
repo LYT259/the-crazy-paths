@@ -18,7 +18,7 @@
 
 ## 安装（macOS · Apple Silicon）
 
-1. 到 [Releases](https://github.com/GH-FRC/GHPaths/releases/latest) 下载 `.dmg`，把 GHPaths 拖进"应用程序"
+1. 到 [Releases](https://github.com/GH-FRC/ghpaths/releases/latest) 下载 `.dmg`，把 GHPaths 拖进"应用程序"
 2. 首次打开：右键 → 打开 → 再点"打开"（未购 Apple 开发者账号的免签路径，仅需一次）
 3. 首次连接模拟器/机器人时，macOS 会弹"本地网络"授权——点允许
 
