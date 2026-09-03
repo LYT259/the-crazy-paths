@@ -1,64 +1,66 @@
+[简体中文](./README.zh-CN.md) | **English**
+
 # GHPaths
 
-**面向机器人表演的 FRC 多机器人演控系统**——一台 Mac 统一监控、编排、启停最多 9 台 roboRIO 机器人：统一演出时钟驱动全队自动驾驶，画布叠加实时位姿与规划路径。
+**A show-control console for FRC multi-robot performances** — one Mac monitors, choreographs, and drives up to 9 roboRIO robots: a single shared show clock drives fully autonomous routines, with live poses and planned paths overlaid on the field.
 
-> 状态：**v0.2 预发布（Phase 0.5）**。模拟器全链路完整可用；真机链路（NT 遥测/DS 控制）已实测到"只读遥测"一级，使能控制随真机联调逐步开放。macOS（Apple Silicon）优先，Windows/Linux 平台链在开发中。
+> Status: **v0.2 pre-release (Phase 0.5)**. The simulator pipeline is fully playable end-to-end; the real-robot pipeline (NT telemetry / DS control) is verified up to read-only telemetry, with enable control opening up gradually during bench testing. macOS (Apple Silicon) first; Windows/Linux platform work is in progress.
 
-## 功能
+## Features
 
-- **演出时钟驱动**：全队共享一条演出时钟（时钟倍率、暂停、恢复、逐段回放），机器人只认演出时钟不认本地时钟
-- **2D/3D 双视图**：3D 大舞台默认视图 + 2D 场地视图（方格米/英尺/英寸即时切换;内置 FRC 标准空场,可导入历年真实场地底图与 AprilTag 布局）
-- **路径编辑器**：队形模板（波/线/圆/雁/扇）、航点/朝向/时间编辑、1.05 m 最小机间距与地理围栏实时校验、一键平滑、Choreo / PathPlanner / GhostAuto 三格式导出
-- **机器管理**：任意队号机队（模拟器/真机混编）、逐机使能/急停/清急停、电池与链路状态
-- **演出安全**：空格全局急停（系统级，窗口失焦也生效）、**干测试锁**（台架期锁死一切使能路径）、multi-DS 看门狗（控制进程被杀 → 机器自动失效）
-- **预检面板**：开演前逐项自检（在线/就位/电池/磁盘/碰撞/录制）
-- **录制与回放**：演出全程录制，逐帧回放、双场对比、导出 JSONL / CSV / WPILOG / 演出报告
-- **智能体**：内嵌 AI 助手（自配密钥;OpenAI / Claude / DeepSeek / 智谱 / Kimi），多会话管理、四级权限（只读 / 自动 / YOLO / 完全访问），经工具命令层受控操作软件——急停/使能/开演等安全链硬编码隔离，任何权限档都不可触
-- **浅色/深色双主题**（跟随系统）、简/繁/英三语、应用内自动更新
+- **Show-clock driven**: the whole fleet follows one show clock (rate scaling, hold/resume, per-segment replay) — robots obey show time, never local time
+- **2D/3D dual views**: 3D stage by default + 2D field view (grid switchable between meters/feet/inches instantly; built-in empty FRC field; import real season field images and AprilTag layouts)
+- **Path editor**: formation templates (wave / line / circle / vee / fan), waypoint/heading/time editing, live 1.05 m minimum-separation and geofence validation, one-click smoothing, export to Choreo / PathPlanner / GhostAuto
+- **Fleet management**: any team numbers (sim and real robots mixed), per-robot enable / e-stop / clear, battery & link status
+- **Show safety**: spacebar global e-stop (system-wide, works even when unfocused), dry-test lock (locks every enable path during bench work), **first-enable safety ladder** (P1 5% → P2 25% → P3 100% progressive unlock with an unlock ceremony), multi-DS watchdog, three-layer motion gating (no motor objects in code + FPGA hard gate + DS permission chain)
+- **Preflight panel**: itemized readiness checks before a show (online / at-start / battery / disk / collisions / recording)
+- **Record & replay**: full-show recording, frame-by-frame replay, two-take comparison, export to JSONL / CSV / WPILOG / show report
+- **AI agent**: built-in assistant (bring your own key; OpenAI / Claude / DeepSeek / Zhipu / Kimi), multi-session threads, four permission tiers (Read only / Auto / YOLO / Full access) operating the app through a controlled tool layer — e-stop/enable/show-start are hard-coded out of reach for every tier
+- **Light/dark themes** (follow system), Simplified/Traditional Chinese + English UI, in-app auto-update
 
-## 安装（macOS · Apple Silicon）
+## Install (macOS · Apple Silicon)
 
-1. 到 [Releases](https://github.com/GH-FRC/ghpaths/releases/latest) 下载 `.dmg`，把 GHPaths 拖进"应用程序"
-2. 首次打开：右键 → 打开 → 再点"打开"（未购 Apple 开发者账号的免签路径，仅需一次）
-3. 首次连接模拟器/机器人时，macOS 会弹"本地网络"授权——点允许
+1. Download the `.dmg` from [Releases](https://github.com/GH-FRC/ghpaths/releases/latest) and drag GHPaths into **Applications**
+2. First launch: right-click → Open → Open again (unsigned-app path, needed once)
+3. On first connect to the simulator/robots, macOS will ask for **Local Network** permission — allow it
 
-系统要求：macOS 13+（Apple Silicon 与 Intel 均可,发版为 universal 双架构包）。Windows/Linux 在计划中。
+Requirements: macOS 13+ (Apple Silicon and Intel; releases are universal builds). Windows/Linux are on the roadmap.
 
-**卸载**：把"应用程序"里的 GHPaths 拖入废纸篓即可——无系统扩展、无后台守护。个人偏好（语言/主题/机队等）存于 `~/Library/Application Support/org.gh-frc.ghpaths/`,可一并删除。
+**Uninstall**: drag GHPaths from Applications to the Trash — no system extensions, no daemons. Preferences (language/theme/fleet…) live in `~/Library/Application Support/org.gh-frc.ghpaths/` and can be deleted too.
 
-## 快速上手（内置模拟器，零硬件）
+## Quick start (built-in simulator, zero hardware)
 
 ```bash
 npm install          # Node ≥ 23.6
-npm run sim          # 模拟机器人（6 台）
-npm run ds           # multi-DS 进程（使能/急停看门狗）
-npm run dev          # 演控台 UI（浏览器）
+npm run sim          # simulated robots (6)
+npm run ds           # multi-DS process (enable/e-stop watchdog)
+npm run dev          # console UI (browser)
 ```
 
-或直接使用打包的 App：顶部导航进"机器"页一键连接模拟器机队，"编辑"页生成队形，回"演出"页点"启动演出"。
+Or use the packaged app: open the **Robots** page from the top nav to connect the simulator fleet with one click, build a formation in **Edit**, then hit **Start Show** on the **Perform** page.
 
-## 安全设计
+## Safety design
 
-- 机器人代码以 `DriverStation.isEnabled()` 为驱动门控；NT 连接纯只读
-- **空格 = 全局急停**（所有机器立即 DS e-stop；逐机"清除急停"恢复）
-- **干测试锁**（设置中开启）：台架接线/部署期间锁死"启动演出/部署排练/一键回位/逐机使能"，急停不受限
-- multi-DS 进程消亡 → 全队自动失效（无任何"优雅保持使能"路径）
+- Robot code gates everything on `DriverStation.isEnabled()`; the NT connection is strictly read-only
+- **Spacebar = global e-stop** (every robot DS e-stop immediately; per-robot "clear e-stop" to recover)
+- **Dry-test lock** (toggle in Settings): locks Start Show / deploy rehearsal / one-click return / per-robot enable during bench wiring — e-stop always available
+- If the multi-DS process dies, the whole fleet fails safe automatically (no "keep enabled gracefully" path exists)
 
-## 仓库结构
+## Repository layout
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `apps/console` | 演控台（React + Tauri 桌面壳，2D/3D/编辑/机器/回放） |
-| `packages/show-protocol` | 演出协议：NT topic、消息类型、时钟语义（单一事实来源） |
-| `packages/field-model` | 世界坐标系与场地/队形/安全间距模型 |
-| `packages/nt-link` | NT4 客户端（唯一 NT 通道） |
-| `packages/multi-ds` | 独立 multi-DS 进程与 5899 控制 API |
-| `sim/fake-robot` | 模拟机器人 |
-| `robot/ghpaths-robot` | 机器人端代码（演出时钟轨迹跟随） |
-| `docs/` | 架构、ADR、DS 协议（2026 核查版） |
+| `apps/console` | Console (React + Tauri shell, 2D/3D/edit/robots/replay) |
+| `packages/show-protocol` | Show protocol: NT topics, message types, clock semantics (single source of truth) |
+| `packages/field-model` | World coordinates plus field/formation/safety-separation models |
+| `packages/nt-link` | NT4 client (the only NT channel) |
+| `packages/multi-ds` | Standalone multi-DS process and its 5899 control API |
+| `sim/fake-robot` | Simulated robots |
+| `robot/ghpaths-robot` | Robot-side code (show-clock trajectory following) |
+| `docs/` | Architecture, ADRs, DS protocol (2026 verified edition) |
 
-开发：`npm run typecheck`（全仓类型检查）· `npm run regression`（20 项 GUI 冒烟 + 单元 + 机器人 gradle）· `npm run release -- <版本>`（发版打包）。
+Development: `npm run typecheck` (workspace-wide) · `npm run regression` (21 GUI smokes + unit + robot gradle) · `npm run release -- <version>` (release packaging).
 
-## 许可
+## License
 
-[Apache-2.0](LICENSE)，第三方声明见 [NOTICE.md](NOTICE.md)。机器人端依赖 WPILib（BSD-3）。
+[Apache-2.0](LICENSE); third-party notices in [NOTICE.md](NOTICE.md). Robot-side code depends on WPILib (BSD-3).
