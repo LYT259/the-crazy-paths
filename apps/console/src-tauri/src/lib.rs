@@ -132,6 +132,66 @@ extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
 }
 
+// ---- 更新通道（§10.13 扩展:latest 稳定 / preview 抢先体验）----
+// JS 插件的 check() 不支持运行时换端点——通道选择在 Rust 侧按通道构造 endpoints。
+// GH_UPDATER_ENDPOINT_OVERRIDE 环境变量可整体覆盖端点（仅本机私仓链路测试用;发布不设）。
+const ENDPOINT_STABLE: &str = "https://github.com/GH-FRC/ghpaths/releases/latest/download/latest.json";
+const ENDPOINT_PREVIEW: &str = "https://github.com/GH-FRC/ghpaths/releases/download/preview/latest.json";
+
+fn updater_endpoints(channel: &str) -> Result<Vec<tauri::Url>, String> {
+    let base = std::env::var("GH_UPDATER_ENDPOINT_OVERRIDE").unwrap_or_else(|_| {
+        if channel == "preview" { ENDPOINT_PREVIEW.to_string() } else { ENDPOINT_STABLE.to_string() }
+    });
+    let url = tauri::Url::parse(&base).map_err(|e| format!("updater 端点 URL 无效: {e}"))?;
+    Ok(vec![url])
+}
+
+/// 按通道检查更新;None = 已是最新
+#[tauri::command]
+async fn updater_check_channel(app: AppHandle, channel: String) -> Result<Option<UpdateFound>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let updater = app.updater_builder()
+        .endpoints(updater_endpoints(&channel)?)
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| UpdateFound { version: u.version.clone(), notes: u.body.clone() }))
+}
+
+#[derive(serde::Serialize)]
+struct UpdateFound {
+    version: String,
+    notes: Option<String>,
+}
+
+/// 按通道下载并安装（进度经 `updater://progress` 事件推送;装完由前端 relaunch）
+#[tauri::command]
+async fn updater_install_channel(app: AppHandle, channel: String) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    use tauri::Emitter;
+    let updater = app.updater_builder()
+        .endpoints(updater_endpoints(&channel)?)
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?
+        .ok_or("检查时未发现新版本（可能刚被安装）")?;
+    let mut downloaded: u64 = 0;
+    let mut total: u64 = 0;
+    let bytes = update.download(
+        &mut |chunk: usize, content_length: Option<u64>| {
+            if let Some(t) = content_length { total = t; }
+            downloaded += chunk as u64;
+            let pct = if total > 0 { Some((downloaded * 100 / total) as u8) } else { None };
+            let _ = app.emit("updater://progress", pct);
+        },
+        || {},
+    ).await.map_err(|e| e.to_string())?;
+    update.install(bytes).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn backend_start(app: AppHandle, which: String) -> Result<(), String> {
     spawn_backend(&app, &which)
@@ -255,7 +315,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             backend_start,
             backend_stop,
-            backend_status
+            backend_status,
+            updater_check_channel,
+            updater_install_channel
         ])
         .build(tauri::generate_context!())
         .expect("GHPaths 演控台启动失败");

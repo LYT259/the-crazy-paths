@@ -1,14 +1,52 @@
 /**
- * updater —— 应用内更新（报告 §7.5 / ADR-0007 v2「升级免版本级再批准」）。
+ * updater —— 应用内更新（报告 §7.5 / ADR-0007 v2;§10.13 扩展双通道）。
  * 壳内:启动后台静默检查（失败无声——离线演出环境是常态）;Preferences 手动检查。
- * 下载+安装走 tauri updater（签名校验,密钥对见 .tauri/;latest.json 由发版脚本生成）。
+ * 通道（stable=Releases 最新 / preview=抢先体验 pre-release）由 Rust 侧
+ * updater_check_channel / updater_install_channel 按通道构造端点执行
+ * （JS 插件 check() 不支持运行时换端点）;下载进度经 updater://progress 事件推送。
+ * 下载+安装走 tauri updater（minisign 签名校验,密钥对见 keys-backup/;latest.json 由发版脚本生成）。
  * 浏览器:全部 no-op。
  */
 import { isTauriShell } from './useBackends';
+import { getUpdateChannel, type UpdateChannel } from './updateChannel';
 
 export interface UpdateInfo {
   version: string;
   notes?: string;
+}
+
+interface UpdateFound {
+  version: string;
+  notes: string | null;
+}
+
+async function checkWithChannel(channel: UpdateChannel): Promise<UpdateFound | null> {
+  const core = await import('@tauri-apps/api/core');
+  return core.invoke<UpdateFound | null>('updater_check_channel', { channel });
+}
+
+/** 订阅下载进度（0-100;null=未知总量）;返回退订 */
+async function onInstallProgress(cb: (pct: number | null) => void): Promise<() => void> {
+  const eventApi = await import('@tauri-apps/api/event');
+  return eventApi.listen<number | null>('updater://progress', (e) => cb(e.payload));
+}
+
+async function installWithChannel(channel: UpdateChannel, onProgress?: (pct: number | null) => void): Promise<boolean> {
+  const core = await import('@tauri-apps/api/core');
+  const un = onProgress ? await onInstallProgress(onProgress) : null;
+  try {
+    await core.invoke('updater_install_channel', { channel });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    un?.();
+  }
+}
+
+async function relaunch(): Promise<void> {
+  const process = await import('@tauri-apps/plugin-process');
+  await process.relaunch();
 }
 
 /**
@@ -29,34 +67,19 @@ export async function checkAndAutoDownload(
 ): Promise<AutoUpdateSession | null> {
   if (!isTauriShell()) return null;
   try {
-    const updater = await import('@tauri-apps/plugin-updater');
-    const update = await updater.check();
-    if (!update) return null;
+    const channel = getUpdateChannel();
+    const found = await checkWithChannel(channel);
+    if (!found) return null;
     // 静默开始下载（§10.13-2:不等用户确认、不弹窗、不打断）
-    let contentLength = 0;
-    let downloaded = 0;
     let cancelled = false;
-    const downloadPromise = update.downloadAndInstall((event) => {
-      if (cancelled) return;
-      switch (event.event) {
-        case 'Started':
-          contentLength = event.data.contentLength ?? 0;
-          break;
-        case 'Progress':
-          downloaded += event.data.chunkLength;
-          onProgress(contentLength > 0 ? Math.round((downloaded / contentLength) * 100) : null);
-          break;
-        case 'Finished':
-          onProgress(100);
-          break;
-      }
+    const downloadPromise = installWithChannel(channel, (pct) => {
+      if (!cancelled) onProgress(pct);
     });
     return {
-      info: { version: update.version, notes: update.body ?? undefined },
+      info: { version: found.version, notes: found.notes ?? undefined },
       installAndRestart: async () => {
         await downloadPromise;
-        const process = await import('@tauri-apps/plugin-process');
-        await process.relaunch();
+        await relaunch();
         return true;
       },
       cancel: () => { cancelled = true; },
@@ -75,10 +98,9 @@ export type ManualCheckResult =
 export async function manualCheck(): Promise<ManualCheckResult> {
   if (!isTauriShell()) return { status: 'fail' };
   try {
-    const updater = await import('@tauri-apps/plugin-updater');
-    const update = await updater.check();
-    return update
-      ? { status: 'found', info: { version: update.version, notes: update.body ?? undefined } }
+    const found = await checkWithChannel(getUpdateChannel());
+    return found
+      ? { status: 'found', info: { version: found.version, notes: found.notes ?? undefined } }
       : { status: 'latest' };
   } catch {
     return { status: 'fail' }; // 离线/端点未就绪——手动场景要明说,不再静默
@@ -88,9 +110,8 @@ export async function manualCheck(): Promise<ManualCheckResult> {
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
   if (!isTauriShell()) return null;
   try {
-    const updater = await import('@tauri-apps/plugin-updater');
-    const update = await updater.check();
-    return update ? { version: update.version, notes: update.body ?? undefined } : null;
+    const found = await checkWithChannel(getUpdateChannel());
+    return found ? { version: found.version, notes: found.notes ?? undefined } : null;
   } catch {
     return null; // 离线/端点未就绪:演出环境常态,静默
   }
@@ -98,31 +119,9 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 
 export async function installUpdate(onProgress?: (pct: number | null) => void): Promise<boolean> {
   if (!isTauriShell()) return false;
-  try {
-    const updater = await import('@tauri-apps/plugin-updater');
-    const update = await updater.check();
-    if (!update) return false;
-    let contentLength = 0;
-    let downloaded = 0;
-    await update.downloadAndInstall((event) => {
-      switch (event.event) {
-        case 'Started':
-          contentLength = event.data.contentLength ?? 0;
-          break;
-        case 'Progress':
-          downloaded += event.data.chunkLength;
-          onProgress?.(contentLength > 0 ? Math.round((downloaded / contentLength) * 100) : null);
-          break;
-        case 'Finished':
-          onProgress?.(100);
-          break;
-      }
-    });
-    // 装完重启生效（用户在按钮流里已知情）
-    const process = await import('@tauri-apps/plugin-process');
-    await process.relaunch();
-    return true;
-  } catch {
-    return false;
-  }
+  const ok = await installWithChannel(getUpdateChannel(), onProgress);
+  if (!ok) return false;
+  // 装完重启生效（用户在按钮流里已知情）
+  await relaunch();
+  return true;
 }

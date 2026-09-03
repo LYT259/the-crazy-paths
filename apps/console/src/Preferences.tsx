@@ -9,6 +9,7 @@ import { useI18n, type LangPref } from './i18n';
 import { BUILTIN_FIELDS } from './useFieldMap';
 import { persistedSet } from './appStorage';
 import { setUnitPref, useUnitPref } from './unitPref';
+import { setUpdateChannel, useUpdateChannel } from './updateChannel';
 import { setThemePref, useThemePref } from './themePref';
 import { setDryTest, useDryTest } from './dryTest';
 import { FieldMapDialog } from './FieldMapDialog';
@@ -52,6 +53,7 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
   const [open, setOpen] = useState(false);
   const [fmOpen, setFmOpen] = useState(false);
   const unit = useUnitPref();
+  const updChannel = useUpdateChannel();
   const theme = useThemePref();
   const dryTest = useDryTest();
   const [fieldPref, setFieldPrefState] = useState<FieldPref>(readFieldPref);
@@ -225,6 +227,25 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
             </div>
             <p className="prefs-hint">{S.unitHint}</p>
             <p className="prefs-section">{S.updSection}</p>
+            <div className="prefs-options" role="radiogroup" aria-label={S.updChannelSection}>
+              <button
+                role="radio"
+                aria-checked={updChannel === 'stable'}
+                className={updChannel === 'stable' ? 'active' : ''}
+                onClick={() => setUpdateChannel('stable')}
+              >
+                {S.updChannelStable}
+              </button>
+              <button
+                role="radio"
+                aria-checked={updChannel === 'preview'}
+                className={updChannel === 'preview' ? 'active' : ''}
+                onClick={() => setUpdateChannel('preview')}
+              >
+                {S.updChannelPreview}
+              </button>
+            </div>
+            <p className="prefs-hint dim">{S.updChannelHint}</p>
             {updState === 'idle' && (
               <>
                 <button onClick={() => void doCheck()}>{S.updCheck}</button>
