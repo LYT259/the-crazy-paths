@@ -21,8 +21,17 @@ interface UpdateFound {
 }
 
 async function checkWithChannel(channel: UpdateChannel): Promise<UpdateFound | null> {
+  try {
+    return await checkWithChannelInner(channel);
+  } catch (e) {
+      throw e;
+  }
+}
+
+async function checkWithChannelInner(channel: UpdateChannel): Promise<UpdateFound | null> {
   const core = await import('@tauri-apps/api/core');
-  return core.invoke<UpdateFound | null>('updater_check_channel', { channel });
+  const r = await core.invoke<UpdateFound | null>('updater_check_channel', { channel });
+  return r;
 }
 
 /** 订阅下载进度（0-100;null=未知总量）;返回退订 */
@@ -36,9 +45,9 @@ async function installWithChannel(channel: UpdateChannel, onProgress?: (pct: num
   const un = onProgress ? await onInstallProgress(onProgress) : null;
   try {
     await core.invoke('updater_install_channel', { channel });
-    return true;
-  } catch {
-    return false;
+      return true;
+  } catch (e) {
+      return false;
   } finally {
     un?.();
   }
@@ -84,8 +93,8 @@ export async function checkAndAutoDownload(
       },
       cancel: () => { cancelled = true; },
     };
-  } catch {
-    return null; // 离线/服务未就绪:静默（§10.13 永不阻塞使用）
+  } catch (e) {
+      return null; // 离线/服务未就绪:静默（§10.13 永不阻塞使用）
   }
 }
 

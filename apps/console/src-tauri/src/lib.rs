@@ -153,6 +153,7 @@ async fn updater_check_channel(app: AppHandle, channel: String) -> Result<Option
     let updater = app.updater_builder()
         .endpoints(updater_endpoints(&channel)?)
         .map_err(|e| e.to_string())?
+        .no_proxy() // 本机 TUN/系统代理会劫持 localhost 与 GitHub 直连——更新链路一律直连
         .build()
         .map_err(|e| e.to_string())?;
     let update = updater.check().await.map_err(|e| e.to_string())?;
@@ -173,6 +174,7 @@ async fn updater_install_channel(app: AppHandle, channel: String) -> Result<(), 
     let updater = app.updater_builder()
         .endpoints(updater_endpoints(&channel)?)
         .map_err(|e| e.to_string())?
+        .no_proxy()
         .build()
         .map_err(|e| e.to_string())?;
     let update = updater.check().await.map_err(|e| e.to_string())?
