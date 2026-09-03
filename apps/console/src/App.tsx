@@ -478,6 +478,8 @@ export function App() {
   });
 
   // ChatGPT 式自动更新（§10.13）:启动静默检查 → 自动后台下载 → 角标显示进度
+  // GH_UPDATER_AUTO_INSTALL=1（测试专用,发布不设）:下载完成且 idle 态自动安装重启——
+  // 无障碍权限环境下端到端验证更新链路用
   useEffect(() => {
     void import('./updater').then(async (m) => {
       const session = await m.checkAndAutoDownload((pct) => {
@@ -486,6 +488,13 @@ export function App() {
       });
       if (session) {
         setUpdSession({ version: session.info.version, installAndRestart: session.installAndRestart });
+        try {
+          const core = await import('@tauri-apps/api/core');
+          const flag = await core.invoke<string | null>('env_flag', { name: 'GH_UPDATER_AUTO_INSTALL' });
+          if (flag === '1') { // 测试钩子仅在空载启动场景使用(发布不设此变量)
+            await session.installAndRestart();
+          }
+        } catch { /* env 读取失败不影响常规流程 */ }
       }
     });
   }, []);

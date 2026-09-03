@@ -192,6 +192,12 @@ async fn updater_install_channel(app: AppHandle, channel: String) -> Result<(), 
     Ok(())
 }
 
+/// 读进程环境变量（前端无 process.env;测试钩子 GH_UPDATER_* 用）
+#[tauri::command]
+fn env_flag(name: String) -> Option<String> {
+    std::env::var(name).ok()
+}
+
 #[tauri::command]
 fn backend_start(app: AppHandle, which: String) -> Result<(), String> {
     spawn_backend(&app, &which)
@@ -317,7 +323,8 @@ pub fn run() {
             backend_stop,
             backend_status,
             updater_check_channel,
-            updater_install_channel
+            updater_install_channel,
+            env_flag
         ])
         .build(tauri::generate_context!())
         .expect("GHPaths 演控台启动失败");
