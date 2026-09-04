@@ -33,6 +33,7 @@ import { useResolvedTheme } from './themePref';
 import { useDryTest } from './dryTest';
 import { useLadder, setLadder, auditLadder, LADDER_SCALE, type LadderLevel } from './useLadder';
 import { LadderCeremony } from './LadderCeremony';
+import { exportDiagnostics, type DiagContext } from './diagnostics';
 import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon, GearIcon, SparkIcon } from './NavIcons';
 // exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
 
@@ -246,6 +247,10 @@ export function App() {
   /** 首使能安全阶梯（§10.21）;armed/running 禁升降由下方闸门保证 */
   const ladder = useLadder();
   const [ceremonyOpen, setCeremonyOpen] = useState(false);
+  /** §10.22 诊断包:导出弹窗(现象速记)与结果反馈 */
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagNote, setDiagNote] = useState('');
+  const [diagMsg, setDiagMsg] = useState<string | null>(null);
   const [ladderConfirm, setLadderConfirm] = useState<LadderLevel | null>(null);
 
   const [preflightOpen, setPreflightOpen] = useState(false);
@@ -357,6 +362,39 @@ export function App() {
   const changeLadder = (level: LadderLevel, event: 'up' | 'down'): void => {
     setLadder(level, event);
     recorder.pushLadder(level, event);
+  };
+
+  /** §10.22 诊断包导出（白名单采集→脱敏终检→zip 落盘;密钥永不入包） */
+  const doExportDiag = async (): Promise<void> => {
+    const alarms: string[] = [];
+    if (crashMark) alarms.push(`崩溃恢复标记(演出时钟 ${crashMark.tShowS.toFixed(1)}s)`);
+    if (replay.parseError) alarms.push(`回放解析失败:${replay.parseError}`);
+    if (editor.violations.length > 0) alarms.push(`碰撞告警 ${editor.violations.length} 对`);
+    for (const st of multiDs.robots.values()) {
+      if (st.state === 'estopped') alarms.push(`机器人 ${st.team} 处于急停`);
+    }
+    let appVersion = 'dev';
+    if (isTauriShell()) {
+      try { appVersion = await (await import('@tauri-apps/api/app')).getVersion(); } catch { /* 保底 dev */ }
+    }
+    const ctx: DiagContext = {
+      showLogJsonl: recorder.peekText(),
+      showBundleJson: editor.exportJson(),
+      links: robots.map((r) => ({
+        robot: r.robot,
+        live: r.live,
+        linked: r.linked,
+        rttMs: r.rttMs,
+        batteryVolts: multiDs.robots.get(r.robot)?.batteryVolts ?? null,
+        dsState: multiDs.robots.get(r.robot)?.state ?? 'unknown',
+        hardware: r.hardware ? { rioModel: r.hardware.rioModel, rioImage: r.hardware.rioImage } : null,
+      })),
+      alarms,
+      userNote: diagNote,
+      appVersion,
+    };
+    const err = await exportDiagnostics(ctx);
+    setDiagMsg(err ?? S.dgDone);
   };
 
   const show = useShow(publishClock, sendCommand, teams, activeShow.durationShowUs, activeShow.id, recorder.pushShowEvent, editorPaths);
@@ -885,6 +923,9 @@ export function App() {
                 >
                   {S.exportReport}
                 </button>
+                <button onClick={() => { setDiagOpen(true); setDiagMsg(null); }} title={S.dgTip}>
+                  {S.dgButton}
+                </button>
                 <button
                   onClick={async () => {
                     const t = recorder.exportText();
@@ -952,6 +993,7 @@ export function App() {
       {crashMark && !editMode && !replayActive && show.phase === 'idle' && (
         <p className="hint crash-recover">
           ⚡ {S.crashDetected(crashMark.tShowS)} — {S.crashSteps}
+          <button onClick={() => { setDiagOpen(true); setDiagMsg(null); }}>{S.dgButton}</button>
           <button onClick={() => setCrashMark(null)}>{S.crashDismiss}</button>
         </p>
       )}
@@ -1655,6 +1697,27 @@ export function App() {
         </div>
       )}
       {ceremonyOpen && <LadderCeremony onDone={() => setCeremonyOpen(false)} />}
+      {diagOpen && (
+        <div className="prefs-overlay" onClick={() => setDiagOpen(false)}>
+          <div className="prefs-card" role="dialog" aria-modal="true" aria-label={S.dgTitle} onClick={(e) => e.stopPropagation()}>
+            <h2>{S.dgTitle}</h2>
+            <p className="ai-cfg-label">{S.dgNoteLabel}</p>
+            <textarea
+              className="dg-note"
+              value={diagNote}
+              onChange={(e) => setDiagNote(e.target.value)}
+              placeholder={S.dgNotePh}
+              rows={3}
+            />
+            <p className="prefs-hint dim">{S.dgScope}</p>
+            {diagMsg && <p className={`prefs-hint ${diagMsg === S.dgDone ? 'stat-ok' : 'stat-bad'}`}>{diagMsg}</p>}
+            <div className="prefs-options">
+              <button className="show-start" onClick={() => void doExportDiag()}>{S.dgExport}</button>
+              <button onClick={() => setDiagOpen(false)}>{S.dgCancel}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {firstRun && <FirstRunGuide onClose={() => setFirstRun(false)} />}
       </div>
       {/* AI 侧栏（2026-08-30 重做:入口纯图标;顶边拖拽把手可上下调整对话区高度,高度记忆） */}

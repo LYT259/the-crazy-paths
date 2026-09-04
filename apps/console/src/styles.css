@@ -2558,3 +2558,17 @@ header .badge {
   align-items: center;
   font-size: 12.5px;
 }
+
+/* §10.22 诊断包:现象速记输入 */
+.dg-note {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12.5px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 8px 10px;
+  resize: vertical;
+}

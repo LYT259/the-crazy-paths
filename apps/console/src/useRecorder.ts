@@ -23,6 +23,8 @@ export interface Recorder {
   pushShowEvent: (event: 'start' | 'hold' | 'resume' | 'stop' | 'ended') => void;
   /** §10.21:安全阶梯变更入演出日志（录制中才落盘;常态走 useLadder 审计环） */
   pushLadder: (level: 'P1' | 'P2' | 'P3', event: 'up' | 'down') => void;
+  /** §10.22 诊断包:只读查看日志文本（无副作用） */
+  peekText: () => string | null;
   /** 导出 JSONL 文本（调用方负责触发下载） */
   exportText: () => string | null;
 }
@@ -129,6 +131,13 @@ export function useRecorder(): Recorder {
     [append],
   );
 
+  /** 只读查看当前日志文本（§10.22 诊断包用——不置 exported,不动拦截提示语义） */
+  const peekText = useCallback((): string | null => {
+    if (linesRef.current.length === 0) return null;
+    const meta = metaLineRef.current;
+    return (meta ? meta + '\n' : '') + linesRef.current.join('\n') + '\n';
+  }, []);
+
   const exportText = useCallback((): string | null => {
     if (linesRef.current.length === 0) return null;
     exportedRef.current = true;
@@ -150,6 +159,7 @@ export function useRecorder(): Recorder {
     pushDs,
     pushShowEvent,
     pushLadder,
+    peekText,
     exportText,
   };
 }
