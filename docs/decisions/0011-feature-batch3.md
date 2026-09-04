@@ -1,26 +1,28 @@
-# ADR-0011：第三批功能 6 项入册 + 新功能准入规矩
+[简体中文](./0011-feature-batch3.zh-CN.md) | **English**
 
-日期：2026-08-22 · 状态：已接受
+# ADR-0011: Third feature batch — 6 items in + a new-feature admission rule
 
-## 背景
+Date: 2026-08-22 · Status: Accepted
 
-v1.7（功能对标 10 项）与 v1.8（演出运营 9 项）之后，用户再询"还可以加哪些功能"。经仓库现状核对（电池监控等已实现项排除；本地核对，未联网），确认以下 6 项均未覆盖且各有真实场景。用户确认全部入册。
+## Background
 
-## 决策（纳入 6 项，挂接见报告 §10.6）
+After v1.7 (feature parity, 10 items) and v1.8 (show ops, 9 items), the user asked "what other features could be added". Repo status checked (already-implemented items like battery monitoring excluded; local check, no network): all 6 below are uncovered, each with a real scenario. The user confirmed all into the record.
 
-1. **一键回位**：开演前/演出后机器人安全低速自动走回路径起点，与就位检查闭环——把人工搬运摆位变成一个按钮。→ Phase 3
-2. **机器人端日志下载**：roboRIO 的 WPILOG/DataLog 拉取到演控台。v1.7 甄别 AS 功能时的漏项（AS 有 Download Logs）；本体日志补足 NT 流量可见范围之外的取证。→ Phase 4
-3. **定位质量监控**：漂移量实时显示 + AprilTag 校正事件标记，排练期定位质量一眼可见。→ Phase 3 可选
-4. **整场演出自动回归测试**：headless sim 跑完整演出，断言到位精度/事件时序/无碰撞；探针文化的延伸、AI 维护模式的护城河。→ 随 Phase 3 编辑器建
-5. **链路质量面板**：NT RTT/丢包、DS 链路状态、时钟偏移历史 + 现场 WiFi 信道勘测辅助——§12"舞台 WiFi 干扰"的落地对策。→ Phase 4
-6. **演出报告生成**：每场演出自动 Markdown 总结（事件/告警/间距/电量/回放引用）。→ Phase 4
+## Decision (6 items in; mapping in report §10.6)
 
-## 决策（准入规矩，自本 ADR 起）
+1. **One-click return**: before/after a show, robots automatically drive back to their path starts at safe low speed, closing the loop with the at-start check — manual carrying becomes one button. → Phase 3
+2. **Robot-side log download**: pull roboRIO WPILOG/DataLog to the console. A v1.7 triage miss (AS has Download Logs); on-robot logs cover forensics beyond what the NT stream shows. → Phase 4
+3. **Localization-quality monitoring**: live drift display + AprilTag correction event markers; localization health at a glance during rehearsal. → Phase 3 optional
+4. **Full-show automated regression testing**: headless sim runs a whole show, asserting arrival accuracy / event timing / no collisions; an extension of the probe culture and a moat for the AI-maintenance model. → with the Phase 3 editor
+5. **Link-quality panel**: NT RTT/loss, DS link state, clock-offset history + on-site WiFi channel survey aid — the landing countermeasure for §12 "stage WiFi interference". → Phase 4
+6. **Show report generation**: automatic Markdown summary per show (events/warnings/separations/batteries/replay references). → Phase 4
 
-**每个新功能入册前须回答"哪次排练/演出会用到它"**——答不上来就不进计划书。功能清单增长由真实使用痛点驱动；三批头脑风暴（v1.7/v1.8/v1.9）到此收官，后续以排练反馈为准。
+## Decision (admission rule, effective from this ADR)
 
-## 后果
+**Before any new feature enters the record it must answer "which rehearsal/show will use it"** — no answer, no entry. Feature-list growth is driven by real usage pain; the three brainstorm batches (v1.7/v1.8/v1.9) close here; from now on, rehearsal feedback rules.
 
-- 一键回位复用路径基建但需独立安全评审（载人/障碍环境下的低速自动移动——纳入 multi-DS 安全检查单范畴）；
-- 回归测试需 sim 支持整场演出脚本化驱动（arm→start→断言），是 fake-robot 的能力扩展；
-- 计划书功能面至此收敛：剩余最大的不确定性仍是 Phase 0 实机验证。
+## Consequences
+
+- One-click return reuses path infrastructure but needs its own safety review (low-speed autonomous motion in people/obstacle environments — within the multi-DS safety checklist's scope);
+- Regression testing needs sim to support scripted whole-show driving (arm→start→assert), a fake-robot capability extension;
+- The feature surface converges here: the largest remaining uncertainty is still Phase 0 on-hardware verification.

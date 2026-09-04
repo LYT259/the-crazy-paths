@@ -1,22 +1,24 @@
-# ADR-0013：外部自动路径导入与干涉检查——经 GHPathBlender core 包单向整合
+[简体中文](./0013-pathblender-integration.zh-CN.md) | **English**
 
-日期：2026-08-26 · 状态：已接受
+# ADR-0013: External auto-path import & interference checking — one-way integration via the GHPathBlender core package
 
-## 背景
+Date: 2026-08-26 · Status: Accepted
 
-用户指令（2026-08-26）：把姊妹项目 GHPathBlender（多源自动路径融合查看器：导入 Choreo/PathPlanner 系自动路径文件，检查各队路径互相干涉）的能力整合进 GHPaths。PathBlender 报告（v1.1）§四已定稿两项目独立（用户群/形态/本质不同），§4.3 约定集成方向唯一：GHPaths 引用其 core 包、反向禁止。PathBlender 为 MIT、core 层从第一天按可独立发包的纯函数库设计（解析 → 统一模型 → 融合/碰撞）。
+## Background
 
-## 决策
+User instruction (2026-08-26): integrate the capabilities of the sister project GHPathBlender (a multi-source auto-path fusion viewer: imports Choreo/PathPlanner auto-path files and checks mutual interference across teams' paths) into GHPaths. The PathBlender report (v1.1) §4 finalized the two projects as independent (different audiences/forms/essences); §4.3 fixes the one integration direction: GHPaths references its core package; the reverse is forbidden. PathBlender is MIT, and its core layer was designed from day one as an independently publishable pure-function library (parse → unified model → fusion/collision).
 
-1. **能力入册为报告 §10.9（v1.11）**，来源标注用户指令 2026-08-26（准入规矩应答：联合演出/展示对 auto；编舞师 PP/Choreo 草稿导入复用）。
-2. **采纳分级**（按 PathBlender 格式难度核查）：`.traj`（Choreo）与 `.ghostauto`（103 fork）自带采样状态、纯解析即回放——随 core 发包即接；PP 原生 `.path`/`.auto` 需轨迹生成移植（全生态唯一硬骨头）——跟随 PathBlender 移植成果，**不并行立项**；红蓝联盟归一化仅 FRC 赛季场地场景需要。
-3. **自有碰撞检测升格为 OBB-SAT 规格**（保险杠矩形有向包围盒 + 0.02~0.05s 采样，采纳 PathBlender §6.2 设计，优于包围圆）；"客队路径"纳入检测参与者；附最小间距报告与起步延迟 what-if。
-4. **依赖纪律**：只经 npm 引用其 core 包（不复制代码进本仓库、不反向依赖）；本功能**不阻塞主线**——Phase 3 自有 6 机检测先行落地，外部导入为"随 core 发包接入"的增量。
-5. 格式事实以实物样本为准（两项目共用纪律：样本回归集、解析容错、版本探测）。
+## Decision
 
-## 后果
+1. **The capability enters the record as report §10.9 (v1.11)**, sourced to the user instruction of 2026-08-26 (admission-rule answer: joint shows/demos want autos; choreographers reuse PP/Choreo drafts).
+2. **Tiered adoption** (by PathBlender format difficulty): `.traj` (Choreo) and `.ghostauto` (103 fork) carry sampled states — pure parsing replays them; wire in when core ships. PP-native `.path`/`.auto` need trajectory-generation porting (the ecosystem's only hard nut) — follow PathBlender's porting progress, **no parallel project here**; red/blue alliance normalization is only needed for FRC season fields.
+3. **Our own collision checking is upgraded to the OBB-SAT spec** (bumper-rectangle oriented bounding boxes + 0.02~0.05 s sampling, adopting PathBlender §6.2's design, better than bounding circles); "guest paths" join the check as participants; includes a minimum-separation report and a start-delay what-if.
+4. **Dependency discipline**: reference its core package only via npm (no code copied into this repo, no reverse dependency); this feature **does not block the mainline** — Phase 3's own 6-robot checking lands first; external import is an increment that arrives when core ships.
+5. Format facts defer to real sample files (shared discipline across both projects: sample regression sets, parsing tolerance, version detection).
 
-- GHPaths Phase 3 的"碰撞预警"从模糊承诺变为具体算法规格（OBB-SAT/采样步长/保险杠几何）——即使 PathBlender 延期，自有部分照常交付；
-- 对 PathBlender 产生单向交付依赖（core 发包节奏决定外部导入上线时间）；
-- 两项目样本回归集（.traj/.ghostauto/.path 实物样本）可共享，Phase 0 纪律一致；
-- v1.10 的收官声明不受破坏：本条经用户指令通道入册，附来源日期。
+## Consequences
+
+- GHPaths Phase 3's "collision warning" goes from vague promise to a concrete algorithm spec (OBB-SAT / sampling step / bumper geometry) — even if PathBlender slips, our own part ships as planned;
+- A one-way delivery dependency on PathBlender (core's release cadence gates the external-import launch);
+- The two projects' sample regression sets (.traj/.ghostauto/.path real samples) can be shared; Phase 0 discipline is identical;
+- v1.10's closing statement is intact: this entered via the user-instruction channel with a source date.

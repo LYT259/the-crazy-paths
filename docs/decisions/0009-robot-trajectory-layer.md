@@ -1,23 +1,25 @@
-# ADR-0009：机器人轨迹层自写（锚点梯形规划），不用 PathPlannerLib 生成
+[简体中文](./0009-robot-trajectory-layer.zh-CN.md) | **English**
 
-日期：2026-08-23 · 状态：已接受
+# ADR-0009: Hand-written robot trajectory layer (anchor-exact trapezoid planning), not PathPlannerLib generation
 
-## 背景
+Date: 2026-08-23 · Status: Accepted
 
-robot/README Phase 2 原计划"PathPlannerLib 轨迹装载"。调研（2026-08-21 编译验证时）发现 PathPlannerLib 2026.1.2 的 `generateTrajectory` 需要 `RobotConfig`（整车质量、轮组几何等底盘参数）——无硬件规格前填假参数等于伪精确。而演控的编排在时间锚点（tShowUs）上对齐：PathPlanner 的时间参数化由运动学最优决定，不认航点锚点。
+## Background
 
-## 决策
+robot/README Phase 2 originally planned "PathPlannerLib trajectory loading". Investigation (during 2026-08-21 compile verification) found PathPlannerLib 2026.1.2's `generateTrajectory` requires a `RobotConfig` (whole-robot mass, wheel-group geometry, etc.) — filling fake parameters before hardware specs exist is false precision. And show choreography aligns on time anchors (tShowUs): PathPlanner's time parameterization is kinematics-optimized and ignores waypoint anchors.
 
-轨迹层自写（`robot/.../ShowTrajectory.java`）：
+## Decision
 
-- 每段（航点 i→i+1）独立梯形速度规划：时间预算 = 锚点差；富余则拉伸 profile 精确踩锚点；
-- 锚点不可达（预算 < 时间最优）→ 取时间最优并告警（安全降速优先,落后于演出时钟可接受）；
-- 保证：|v|≤1.5m/s、|a|≤1.0m/s²（Constants 硬限）、锚点可达时精确到达；JUnit 10 例锁行为。
+The trajectory layer is hand-written (`robot/.../ShowTrajectory.java`):
 
-PathPlannerLib vendordep 保留（.path 文件装载等能力仍在）,真机到位后按实测 RobotConfig 重评（届时若引入其生成,锚点对齐仍需本项目的时间重映射层——ShowTrajectory 的接口不变）。
+- Each segment (waypoint i→i+1) gets independent trapezoidal velocity planning: time budget = anchor delta; with slack, the profile stretches to hit the anchor exactly;
+- Unreachable anchor (budget < time-optimal) → take time-optimal and warn (safe slowdown first; lagging the show clock is acceptable);
+- Guarantees: |v|≤1.5 m/s, |a|≤1.0 m/s² (hard limits in Constants), anchor-exact arrival when reachable; 10 JUnit cases lock the behavior.
 
-## 后果
+The PathPlannerLib vendordep stays (its .path file loading etc. remain usable); revisit with a measured RobotConfig once real robots arrive (if its generation is adopted then, anchor alignment still needs this project's time-remapping layer — ShowTrajectory's interface is unchanged).
 
-- 无硬件期即可真实验证轨迹语义（单元测试）,不依赖假底盘参数;
-- 多机对齐语义与 sim/field-model（分段线性 + 锚点）一致;
-- 前段末速 0（航点=停顿/动作点,演出惯例）——跨段速度连续性留给真机阶段评估。
+## Consequences
+
+- Trajectory semantics are genuinely testable (unit tests) in the hardware-free era, without fake chassis parameters;
+- Multi-robot alignment semantics match sim/field-model (piecewise-linear + anchors);
+- Zero end-of-segment velocity (waypoint = pause/action point, show convention) — cross-segment velocity continuity is a real-robot-stage question.

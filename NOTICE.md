@@ -13,8 +13,8 @@ This product includes software and assets developed by third parties:
 | ws | MIT | websockets/ws |
 | @msgpack/msgpack | ISC | msgpack/msgpack-javascript |
 | wpilog-parser | MIT | npm:wpilog-parser |
-| Tauri v2 壳与插件（store/dialog/fs/shell/updater/process/global-shortcut，JS+Rust 两侧） | MIT / Apache-2.0 | tauri-apps/plugins-workspace |
-| serde（Rust） | MIT / Apache-2.0 | serde-rs/serde |
+| Tauri v2 shell & plugins (store/dialog/fs/shell/updater/process/global-shortcut, JS + Rust sides) | MIT / Apache-2.0 | tauri-apps/plugins-workspace |
+| serde (Rust) | MIT / Apache-2.0 | serde-rs/serde |
 
 ## Development Dependencies
 
@@ -30,17 +30,17 @@ This product includes software and assets developed by third parties:
 
 | Asset | License | Source | Usage |
 |---|---|---|---|
-| FRC 2026 场地图 + AprilTag 布局 | BSD-3 (WPILib) | wpilibsuite/allwpilib v2026.2.2 | 内置场地（scripts/season-fields-src → public/fields） |
-| PathPlannerLib vendordep | MIT | mjansen4857/pathplanner | robot/ 端 vendordep（仅引用,未复制代码） |
+| FRC 2026 field image + AprilTag layout | BSD-3 (WPILib) | wpilibsuite/allwpilib v2026.2.2 | Built-in fields (scripts/season-fields-src → public/fields) |
+| PathPlannerLib vendordep | MIT | mjansen4857/pathplanner | robot/ side vendordep (referenced only, no code copied) |
 
 ## Referenced (Not Bundled)
 
 | Project | License | Usage |
 |---|---|---|
-| AdvantageScope | BSD-3 | 备胎路径;WPILOG 格式参考 |
-| ds-rs | MIT/Apache-2.0 | DS 协议实现参考 |
-| OpenDS | Custom (robot testing only, no FIRST) | **只读参考,严禁复制代码**（AGENTS.md 红线 1） |
+| AdvantageScope | BSD-3 | Fallback path; WPILOG format reference |
+| ds-rs | MIT/Apache-2.0 | DS protocol implementation reference |
+| OpenDS | Custom (robot testing only, no FIRST) | **Read-only reference; copying code strictly forbidden** (AGENTS.md red line 1) |
 
 ## Copyright
 
-GHPaths 自有代码: Copyright 2026 GH-FRC. Licensed under Apache-2.0 (see LICENSE).
+GHPaths own code: Copyright 2026 GH-FRC. Licensed under Apache-2.0 (see LICENSE).

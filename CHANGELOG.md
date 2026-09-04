@@ -1,23 +1,25 @@
-# 更新日志
+[简体中文](./CHANGELOG.zh-CN.md) | **English**
 
-本文件记录面向用户的版本变化。格式约定：`## <版本>（日期）` 一节为一个版本，发布脚本自动取最新一节作为应用内更新说明。
+# Changelog
 
-## 0.2.1-pre（preview 通道首个抢先体验版）
+User-facing version history. Format: one `## <version> (date)` section per release; the release script takes the newest section as the in-app update note.
 
-- **更新双通道**：设置中可选「最新（latest）」稳定通道或「抢先体验（preview）」pre-release 通道
-- **README 双语**：英文默认 + 简体中文版（顶部互链切换）
-- 修复与打磨：仓库元数据（简介/主题）、安全阶梯微调
+## 0.2.1-pre (first preview-channel pre-release)
 
-## 0.2.0（未发布——首个公开发布版）
+- **Dual update channels**: choose "Latest (stable)" or "Preview (pre-release)" in Settings
+- **Bilingual README**: English by default, Simplified Chinese variant linked at the top
+- Fixes & polish: repository metadata (description/topics), safety-ladder tweaks
 
-- **首个公开发布**：模拟器全链路开箱可玩（`npm run sim` + 打包 App 一键连机队），真机链路开放至"只读遥测"一级
-- **演出系统**：统一演出时钟（倍率/暂停/恢复）、队形模板与路径编辑器（1.05 m 间距与围栏实时校验、Choreo/PathPlanner/GhostAuto 导出）、预检面板、演出录制与逐帧回放（JSONL/CSV/WPILOG/演出报告导出）
-- **安全五件套**：空格全局急停（系统级）、干测试锁（台架期锁死使能路径）、**首使能安全阶梯**（P1 5%/P2 25%/P3 100% 渐进解锁 + 干测试锁解除仪式——双确认与四项条件清单,解除即入 P1）、multi-DS 看门狗、三层运动门控（代码无电机对象 + FPGA 硬门 + DS 许可链）
-- **机器管理**：任意队号机队（模拟器/真机混编）、逐机使能/急停/清急停、电池与链路状态
-- **智能体**：内嵌 AI 助手，Codex 式 composer（＋ 上下文菜单、模型/权限/强度随输入框调选、会话持久化;自配密钥;智谱（Z.ai）/DeepSeek（深度求索）/Kimi（月之暗面）/Claude（Anthropic）/OpenAI 预设，模型清单对齐 2026-08 各家在售 API），工具命令层受控操作，硬编码禁碰安全链
-- **界面**：顶部图标导航条（自绘 SVG,无文字）、MK5i Swerve 框架底盘机器人造型（2D/3D 一致:四边框架+四角轮组）、macOS 原生菜单（检查更新/帮助/关于）、浅深双主题（跟随系统）、简/繁/英三语、Apple HIG 控件语言
-- **分发**：universal dmg（Apple Silicon + Intel）、应用内自动更新（签名校验）、三渠道安装（Releases 下载 / 终端 / Homebrew）
+## 0.2.0 (unreleased — first public release)
 
-## 0.1.x（2026-08 内部阶段）
+- **First public release**: the simulator pipeline works end-to-end out of the box (`npm run sim` + packaged app with one-click fleet connect); the real-robot pipeline is open up to read-only telemetry
+- **Show system**: one shared show clock (rate scaling, hold/resume), formation templates and a path editor (live 1.05 m separation & geofence validation, Choreo/PathPlanner/GhostAuto export), preflight panel, show recording with frame-by-frame replay (JSONL/CSV/WPILOG/show-report export)
+- **Safety five-piece set**: spacebar global e-stop (system-wide), dry-test lock (locks every enable path during bench work), **first-enable safety ladder** (P1 5% / P2 25% / P3 100% progressive unlock with an unlock ceremony — double confirmation and a four-item checklist, unlocking always enters P1), multi-DS watchdog, three-layer motion gating (no motor objects in code + FPGA hard gate + DS permission chain)
+- **Fleet management**: any team numbers (sim and real robots mixed), per-robot enable/e-stop/clear, battery & link status
+- **AI agent**: built-in assistant with a Codex-style composer (+ context menu, model/permission/effort pickers by the input box, persistent sessions; bring your own key; presets for OpenAI / Claude (Anthropic) / DeepSeek / Zhipu (Z.ai) / Kimi (Moonshot), model lists aligned with each vendor's shipping API as of 2026-08), operating the app through a controlled tool layer — safety-chain operations are hard-coded out of reach
+- **UI**: top icon-only nav bar (hand-drawn SVG), MK5i-swerve-style frame robots (2D/3D consistent: four-rail chassis + four corner wheel pods), native macOS menu (Check for Updates/Help/About), light/dark themes (follow system), Simplified/Traditional Chinese + English, Apple HIG control language
+- **Distribution**: universal dmg (Apple Silicon + Intel), in-app auto-update (signature-verified), three install channels (Releases download / terminal / Homebrew)
 
-内部开发期：架构定稿（ADR-0001~0022）、DS 协议 2026 核查版、回归体系（21 项 GUI 冒烟）、三平台开发链（macOS 主力 + Windows + Ubuntu）。公开仓库自 0.2.0 起,此段历史见私有档案。
+## 0.1.x (2026-08 internal phase)
+
+Internal development: architecture finalized (ADR-0001~0022), 2026-verified DS protocol, regression suite (21 GUI smokes), three-platform dev chain (macOS primary + Windows + Ubuntu). The public repository starts at 0.2.0; this era's history lives in the private archive.

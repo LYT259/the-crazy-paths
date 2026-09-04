@@ -1,19 +1,21 @@
-# ADR-0002：multi-DS 做成独立进程
+[简体中文](./0002-multi-ds-process.zh-CN.md) | **English**
 
-日期：2026-08-18 · 状态：已接受
+# ADR-0002: multi-DS as an independent process
 
-## 决策
+Date: 2026-08-18 · Status: Accepted
 
-multi-DS（FRC DS 协议心跳与使能控制）作为独立 Node 进程运行，UI 经 localhost WebSocket（:5899）控制。
+## Decision
 
-## 理由
+multi-DS (FRC DS protocol heartbeat and enable control) runs as an independent Node process; the UI controls it via localhost WebSocket (:5899).
 
-1. **安全域隔离**：UI 崩溃/重启不影响心跳；反向地，UI 断连超过宽限期（默认 2s，Phase 0 校准）→ 全部自动 disable——双向兜底；
-2. **换代预留**：2027+ Systemcore 的 DS 架构不同（闭源），协议实现整体可替换（报告 §5.4）；
-3. UI 框架更替免疫；排练时可 headless 运行。
+## Rationale
 
-## 安全不变量（改动 multi-ds 必须保持）
+1. **Safety-domain isolation**: UI crashes/restarts don't touch the heartbeat; conversely, UI disconnect beyond the grace period (default 2 s, calibrated in Phase 0) → everything auto-disables — fallback in both directions;
+2. **Generation headroom**: the 2027+ Systemcore DS architecture differs (closed source); the protocol implementation is wholesale replaceable (report §5.4);
+3. Immune to UI-framework swaps; can run headless during rehearsal.
 
-- 进程停止 = 心跳停止 = 全机失效。**不许有任何"优雅保持使能"的逻辑**；
-- estop 只能显式 clear，任何自动逻辑不得复位；
-- 宽限期 disable 可调时长、不可关闭。
+## Safety invariants (any multi-ds change must preserve them)
+
+- Process stops = heartbeat stops = every robot disabled. **No "keep enabled gracefully" logic of any kind**;
+- estop clears only explicitly; no automatic logic may reset it;
+- The grace-period disable duration is tunable but cannot be turned off.

@@ -1,19 +1,19 @@
-# ADR-0012：第四批 3 项（准入规矩下末批）+ 演出就绪清单
+[简体中文](./0012-feature-batch4-show-readiness.zh-CN.md) | **English**
 
-日期：2026-08-25 · 状态：已接受
+# ADR-0012: Fourth batch, 3 items (the last batch under the admission rule) + show-readiness list
 
-## 背景
+Date: 2026-08-25 · Status: Accepted
 
-v1.9 立准入规矩（"入册前须回答哪次排练/演出会用到它"）后，用户再询功能建议。经甄别，能过硬门槛的仅剩 3 项；同时确认 4 件比新功能更有价值的非功能工作项。用户确认全部入册。
+## Background
 
-## 决策
+After v1.9 set the admission rule ("before entering the record, answer which rehearsal/show will use it"), the user asked for more feature suggestions. Triage found only 3 items clear the bar; at the same time, 4 non-functional work items were confirmed as more valuable than new features. The user confirmed all into the record.
 
-1. **纳入 3 项（§10.7，头脑风暴收官批）**：演出模式锁（强制 1.0x/禁编辑/急停置顶/二次确认，Phase 3）；排练打点笔记（演出时钟标记+备注，回放与下场排练可见，Phase 3）；开演 Preflight 闸门（启动自检升级为全绿才可 arm 的 go/no-go，Phase 3）。
-2. **收官声明**：此后不再接受头脑风暴式入册；新功能须由真实排练/演出反馈或用户指令驱动，修改 §10.7 须附来源日期。
-3. **演出就绪清单（§10.8，非功能）**：演出操作手册（零代码，且是发现真功能的正确途径）；sim 全场压测基线（Phase 0 前唯一实机感验证）；"演出版 1.0"首演范围裁剪（Phase 3 启动时定稿）；Phase 0 硬件盘点（用户侧第一优先级，不变）。
+## Decision
 
-## 后果
+1. **3 items in (§10.7, the closing brainstorm batch)**: show-mode lock (force 1.0x / no editing / prominent e-stop / double confirmation, Phase 3); rehearsal cue notes (show-clock marks + remarks, visible in replay and the next rehearsal, Phase 3); pre-show preflight gate (the startup self-check upgraded to a go/no-go where all-green is required to arm, Phase 3).
+2. **Closing statement**: no more brainstorm-style admissions; new features must be driven by real rehearsal/show feedback or user instruction; §10.7 changes must cite a source date.
+3. **Show-readiness list (§10.8, non-functional)**: the show-day runbook (zero code, and the right way to discover real features); a full-field sim stress baseline (the only real-machine feel before Phase 0); the "Show Edition 1.0" premiere scope cut (finalized when Phase 3 starts); the Phase 0 hardware inventory (the user-side top priority, unchanged).
 
-- 功能清单自此封顶：三批对标（v1.7）+ 演出运营（v1.8）+ 第三批（v1.9）+ 本批共 28 项纳入、8 项排除；
-- Preflight 闸门成为开演流程的强制环节（写入操作手册）；演出模式锁与 §10.1 速度缩放的"强制 1.0x"条款合并实现；
-- 项目最大不确定性仍为 Phase 0 实机验证——本 ADR 的四项就绪工作全部服务于缩短它。
+## Consequences
+
+- The feature list is now capped: three parity batches (v1.7) + show ops (v1.8) + batch 3 (v1.9) + this batch = 28 items in, 8 excluded;

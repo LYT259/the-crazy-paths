@@ -1,21 +1,23 @@
-# ADR-0018：路径标识名牌、路径导出、应用内 AI 助手、多设备实时同步
+[简体中文](./0018-path-identity-export-ai-sync.zh-CN.md) | **English**
 
-日期：2026-08-26 · 状态：已接受（修订 ADR-0010 的"实时多人协作编辑"排除项范围）
+# ADR-0018: Path/robot identity nameplates, path export, in-app AI assistant, multi-device live sync
 
-## 背景
+Date: 2026-08-26 · Status: Accepted (narrows ADR-0010's "real-time collaborative editing" exclusion)
 
-用户指令（2026-08-26）四项：① 看路径时清晰区分机器——每机头顶"对号 + 名字"；② 画布改路径避冲突 + 导出 Choreo/PathPlanner 格式；③ 输入自己的 API 密钥配置 AI 直接操作软件（改路径/导出等）；④ 多设备间路径修改实时同步（立刻，不重启）。其中 ④ 与 ADR-0010"明确不做：实时多人协作编辑"冲突，按 v1.12 处理"双机热备"的先例收窄排除范围。
+## Background
 
-## 决策
+User instruction (2026-08-26), four items: ① when viewing paths, tell robots apart clearly — a "check + name" above each; ② edit paths on the canvas without conflicts + export to Choreo/PathPlanner formats; ③ configure an AI with your own API key to operate the software directly (edit paths, export, etc.); ④ real-time path-edit sync across devices (instant, no restart). Item ④ conflicts with ADR-0010's "real-time collaborative editing" exclusion; per the v1.12 hot-standby precedent, the exclusion is narrowed.
 
-1. **路径与机器标识（§10.16）**：每机"✓ + 名字"名牌（✓ 兼在网指示：绿=双在线/灰=离线），名字来自机器人档案；图层色贯穿全部视图与设备；hover 联动 + 图例点选。→ 名牌 Phase 2 收尾先行。
-2. **路径修改与导出（§10.17）**：修改 = §4.1 编辑器 + §10.9 碰撞检测的组合（不重复立项）；导出补 `.traj`（采样序列化，低难度）/ `.path`（只写路点，中低——导入方向的轨迹生成难题不适用于导出）/ `.ghostauto`；**语义降级明示**（演出时钟/hold/事件不迁移）；writers 贡献回 GHPathBlender core。用例：联合演出导给客队执行（客队免装 GHPaths）。
-3. **应用内 AI 助手（§10.18）**：Preferences 配 API key（本地存储）+ OpenAI 兼容端点（GLM/DeepSeek/Kimi/Ollama 通吃）；AI 经**工具命令层**操作（与 UI 同管线：同校验、同撤销栈）；**安全红线硬编码**——安全链操作（arm/start/stop/e-stop/使能/模式切换）不在 AI 命令集，armed/running/held 禁改，模式锁下禁用 AI 编辑，全程留痕可撤销。
-4. **多设备实时同步（§10.19）**：**中心化编辑总线**——主控唯一权威，编辑 op 发主控串行化后经 WS 广播增量（验收 <200ms）；工程文件升级为"主控活文档 + 版本快照"；编辑权由主控令牌授予；**不做**无主 P2P/离线合并/CRDT；ADR-0010"实时多人协作编辑"排除行收窄为"无主/离线合并形态"（状态行已注记）。
+## Decision
 
-## 后果
+1. **Path & robot identity (§10.16)**: each robot gets a "✓ + name" nameplate (✓ doubles as online state: green = both links / gray = offline); names come from robot profiles; layer colors run through every view and device; hover linkage + legend click-select. → Nameplates land at Phase 2 finish.
+2. **Path editing & export (§10.17)**: editing = §4.1 editor + §10.9 collision checking combined (no duplicate project); export adds `.traj` (sampled serialization, easy) / `.path` (waypoints only, medium-easy — the import-side trajectory-generation hard nut doesn't apply to export) / `.ghostauto`; **semantic downgrade is explicit** (show clock/hold/events don't migrate); writers are contributed back to GHPathBlender core. Use case: joint shows hand paths to guest teams (guests don't install GHPaths).
+3. **In-app AI assistant (§10.18)**: API key in Preferences (local storage) + OpenAI-compatible endpoints (covers GLM/DeepSeek/Kimi/Ollama); the AI operates via a **tool-command layer** (same pipeline as the UI: same validation, same undo stack); **safety red lines hard-coded** — safety-chain operations (arm/start/stop/e-stop/enable/mode switch) are not in the AI command set; no edits in armed/running/held; AI editing disabled under the mode lock; everything logged and undoable.
+4. **Multi-device live sync (§10.19)**: **centralized edit bus** — the master is the sole authority; edit ops go to the master, serialize, then broadcast as deltas over WS (acceptance <200 ms); the project file upgrades to "master living document + version snapshots"; edit rights granted by master token; **no** leaderless P2P / offline merge / CRDT; ADR-0010's exclusion narrows to "leaderless/offline-merge shapes" (status line noted).
 
-- §10.3-6 工程文件、§10.10 配对令牌、§8.5 转发通道被三处复用——多设备架构的一致性红利；
-- AI 助手命令层 = 编辑器命令管线的第一个程序化消费者，倒逼命令层 API 化（利于回归测试）；
-- 导出语义降级清单写进导出对话框与操作手册；
-- 排除项两次被用户指令收窄（热备 v1.12、协作 v1.16）——"明确不做"的口径应表述为形态级排除而非能力级排除，ADR 模板注意。
+## Consequences
+
+- §10.3-6 project file, §10.10 pairing tokens, and §8.5 forwarding are reused in three places — a consistency dividend of the multi-device architecture;
+- The AI assistant's command layer is the first programmatic consumer of the editor command pipeline, pushing it toward an API (good for regression tests);
+- The export semantic-downgrade list goes into the export dialog and the runbook;
+- Exclusions have now been narrowed twice by user instruction (hot standby v1.12, collaboration v1.16) — "explicitly out" should be phrased as shape-level, not capability-level, exclusions; note in the ADR template.

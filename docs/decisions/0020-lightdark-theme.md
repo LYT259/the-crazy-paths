@@ -1,21 +1,23 @@
-# ADR-0020：浅色/深色双主题（由可选升格为正式规格）
+[简体中文](./0020-lightdark-theme.zh-CN.md) | **English**
 
-日期：2026-08-27 · 状态：已接受（修订 ADR-0010 §10.4-9 的定位：从"可选轻项"升格为正式项）
+# ADR-0020: Light/dark dual themes (upgraded from optional to a formal spec)
 
-## 背景
+Date: 2026-08-27 · Status: Accepted (revises ADR-0010 §10.4-9's positioning: from "optional light item" to formal)
 
-用户指令（2026-08-27）：软件要有深色 UI 也要有浅色 UI；默认跟随电脑系统深浅色自行切换；Preferences 里可改（默认跟随系统，也可手动选浅色或深色）。v1.8 已有"暗色主题（可选轻项）"条目（§10.4-9），本 ADR 将其升格并写全规格。
+## Background
 
-## 决策
+User instruction (2026-08-27): the software needs both dark and light UI; by default it follows the system's appearance automatically; changeable in Preferences (follow-system default, or manual light/dark). v1.8 already had "dark theme (optional light item)" (§10.4-9); this ADR upgrades it and writes the full spec.
 
-1. **两套主题均为一等公民**：浅色与深色完整适配全部视图（2D 画布、3D 场景、遥测图表、名牌、时间轴、回放、Preferences、监视端、模拟模式）。
-2. **三态设置**（Preferences，与语言设置 §8.7 同处分区）：**跟随系统（默认）/ 浅色 / 深色**；手动选择覆盖系统并持久化（Tauri store，随演出配置记忆，与语言偏好同机制）。
-3. **跟随系统 = 即时切换**：macOS 深浅切换时应用实时跟随（`prefers-color-scheme` 媒体查询 + 变更监听），无需重启。实现：CSS 变量双调色板 + 根节点 `data-theme`（auto/light/dark 三态映射），单一样式源。
-4. **例外与细节**：大屏输出视图（§10.2-5）可独立设定（演出暗场默认恒深色）；演出报告/截图等导出物默认浅色保证可读性；3D 场景背景与灯光预设随主题联动。
-5. 分期：Phase 3（轻量——机制随 §8.7 Preferences 骨架，可提前至 Phase 2 收尾）。
+## Decision
 
-## 后果
+1. **Both themes are first-class**: light and dark fully adapted across all views (2D canvas, 3D scene, telemetry charts, nameplates, timeline, replay, Preferences, observer, simulation mode).
+2. **Three-state setting** (Preferences, same section as language §8.7): **follow system (default) / light / dark**; a manual choice overrides the system and persists (Tauri store, remembered with the show config, same mechanism as language).
+3. **Follow-system = instant**: the app tracks macOS appearance switches live (`prefers-color-scheme` media query + change listener), no restart. Implementation: dual palettes on CSS variables + root `data-theme` (auto/light/dark three-state mapping), a single style source.
+4. **Exceptions & details**: the big-screen output view (§10.2-5) can set its own (show blackout defaults to always-dark); exports like show reports/screenshots default light for readability; the 3D scene background and lighting presets follow the theme.
+5. Phasing: Phase 3 (light — the mechanism rides the §8.7 Preferences skeleton; can move up to Phase 2 finish).
 
-- ADR-0010 不正文修订（其 §10 矩阵定位由本 ADR 取代说明）；路线图 Phase 3 的"暗色主题（可选）"改为"浅/深双主题（正式）"；
-- 全部后续 UI 组件开发必须双主题同时验收（新增到改动 checklist）；
-- 监视端/大屏/导出三条边界各自的主题策略已定，避免实现时各自发明。
+## Consequences
+
+- ADR-0010's body is not edited (its §10 matrix positioning is superseded by note); the roadmap's Phase 3 "dark theme (optional)" becomes "light/dark dual themes (formal)";
+- All later UI component development must pass dual-theme acceptance (added to the change checklist);
+- The observer/big-screen/export boundary policies are fixed here, preventing ad-hoc inventions at implementation.

@@ -1,18 +1,20 @@
-# ADR-0004：锁定 2026 冻结栈
+[简体中文](./0004-pin-2026-frozen-stack.zh-CN.md) | **English**
 
-日期：2026-08-18 · 状态：已接受
+# ADR-0004: Pin the 2026 frozen stack
 
-## 背景
+Date: 2026-08-18 · Status: Accepted
 
-核查确认：WPILib 已于 **2026-05-02 停止 roboRIO 侧维护**；2027 起为 Systemcore 新控制体系（新 DS 闭源、不兼容 roboRIO）。表演项目不上场比赛，冻结栈意味着 DS 协议与机器人软件栈**不再逐年漂移**。
+## Background
 
-## 决策
+Verified: WPILib **ended roboRIO-side maintenance on 2026-05-02**; from 2027 the new control system is Systemcore (closed-source DS, roboRIO-incompatible). This project never competes, so a frozen stack means the DS protocol and robot software **stop drifting year over year**.
 
-- 机器人镜像、WPILib、PathPlannerLib 等 vendordep **全部钉 2026 版**；
-- 升级属于主动决策，必须附带协议回归测试（三态：使能 / 停包失效 / estop）；
-- multi-DS 协议实现按 2026 实机抓包定案，不追逐"新赛季协议"。
+## Decision
 
-## 后果
+- Robot image, WPILib, PathPlannerLib and other vendordeps **all pinned to 2026**;
+- Upgrading is a deliberate decision and must come with protocol regression tests (three states: enable / stop-packet disable / estop);
+- The multi-DS protocol implementation is settled by 2026 on-hardware captures, not by chasing "new-season protocols".
 
-- multi-DS 一次做对，长期稳定服役；
-- 新购 Systemcore 机器人时重开 ADR 评估迁移。
+## Consequences
+
+- multi-DS is done once and serves long-term;
+- Buying Systemcore robots later reopens an ADR for migration.

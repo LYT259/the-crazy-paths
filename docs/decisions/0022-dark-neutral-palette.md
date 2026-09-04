@@ -1,21 +1,23 @@
-# ADR-0022：深色调色板重做——中性灰阶，弃"AI 生成感"深蓝底
+[简体中文](./0022-dark-neutral-palette.zh-CN.md) | **English**
 
-- 状态：已接受（2026-08-28）
-- 关联：ADR-0020（浅/深双主题规格 §10.4-9）；可行性研究报告 v1.20
+# ADR-0022: Dark palette redo — neutral grays, dropping the "AI-generated" deep-blue base
 
-## 背景
+- Status: Accepted (2026-08-28)
+- Related: ADR-0020 (light/dark spec §10.4-9); feasibility report v1.20
 
-用户反馈（2026-08-28）：现行深色 UI"看着太 AI、一看就是 AI 生成的"——底色是一组带蓝调的深色（GitHub Dark 风：#0d1117/#161b22/#232932 一族），配大量淡蓝强调色，整体"深蓝色的感觉"，且视觉元素密度过高。
+## Background
 
-## 决策
+User feedback (2026-08-28): the current dark UI "looks too AI — obviously AI-generated" — the base is a blue-tinted dark set (GitHub Dark style: #0d1117/#161b22/#232932 family) with lots of pale-blue accents, an overall "deep blue feeling", plus excessive visual density.
 
-1. **深色调色板重做为中性灰阶**（无色偏）：底色/面板/边框全部取纯灰（Xcode 深色 ~#1e1e1e、Safari 深色 ~#1d1d1f 一族），不用带蓝调的深底；强调色收敛为单一克制的蓝，只用于交互态（选中/链接/激活），不做大面积铺色。
-2. **参考系**：Codex、Typeless、Xcode、Safari 的原生深色模式——共同点是中性灰底、低饱和、层级靠明度差不靠色相、控件安静。
-3. **简洁原则**：同一屏内的边框/分隔/圆角/阴影语言统一；非活跃信息降级为灰字；彩色只保留语义（成功/警告/危险/六机区分色）。
-4. 浅色主题同套 token（Apple 浅色系：#f5f5f7 底/#ffffff 面/#d2d2d7 边），两套均为一等公民（承接 ADR-0020 三态：跟随系统默认/浅色/深色）。
-5. 六机区分色保留色相区分，但按主题各配一组（深色底用亮色、浅色底用深色）保证对比度。
+## Decision
 
-## 影响
+1. **The dark palette is redone as neutral grays** (no color bias): bases/panels/borders all pure grays (the Xcode dark ~#1e1e1e / Safari dark ~#1d1d1f family), no blue-tinted bases; the accent collapses to a single restrained blue used only for interaction states (selected/link/active), never large fills.
+2. **Reference set**: Codex, Typeless, Xcode, Safari native dark modes — shared traits: neutral gray bases, low saturation, hierarchy by luminance rather than hue, quiet controls.
+3. **Simplicity principles**: one border/divider/radius/shadow language per screen; inactive information demoted to gray; color kept only for semantics (success/warning/danger/six-robot distinguishers).
+4. The light theme shares the same token scheme (Apple light family: #f5f5f7 base / #ffffff surface / #d2d2d7 border); both are first-class (carrying ADR-0020's three states).
+5. The six-robot distinguishers keep hue separation but get a per-theme set (bright on dark, deep on light) for contrast.
 
-- styles.css 全量颜色迁 CSS 变量双调色板；3D 场景背景/地面/网格随主题联动；图表序列色按主题取组。
-- 新增 UI 一律从 token 取色，禁止再写死十六进制——回归 checklist 增查项（grep 新增硬编码色）。
+## Impact
+
+- styles.css migrates wholesale to dual-palette CSS variables; the 3D scene background/floor/grid follows the theme; chart series colors pick per theme.
+- New UI takes colors from tokens only; hardcoded hex is forbidden again — the regression checklist gains a check (grep for new hardcoded colors).

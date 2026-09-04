@@ -1,20 +1,22 @@
-# ADR-0023：首使能安全阶梯与解锁仪式、诊断包导出、片段重跑
+[简体中文](./0023-first-enable-safety-diag-rerun.zh-CN.md) | **English**
 
-日期：2026-08-30 · 状态：已接受
+# ADR-0023: First-enable safety ladder & unlock ceremony, diagnostics bundle export, segment re-run
 
-## 背景
+Date: 2026-08-30 · Status: Accepted
 
-真机已上台架（§10.20，2026-08-29 NT 只读链路验证通过、干测试锁生效中），Phase 0 仅剩 DS 使能三态验证。经甄别（准入规矩：哪次排练/演出会用到），四项近期里程碑功能获用户批准入册（2026-08-30）——前两项属安全链。
+## Background
 
-## 决策
+Real robots are on the bench (§10.20; NT read-only link verified 2026-08-29, dry-test lock active), and Phase 0 has only the DS enable three-state verification left. After triage (admission rule: which rehearsal/show uses it), four near-term milestone features were approved into the record (2026-08-30) — the first two are safety-chain items.
 
-1. **首使能安全阶梯（§10.21）**：P1 5% / P2 25% / P3 100% 三档渐进解锁（机器人端执行限幅，复用时钟倍率机制）；升档人工确认；armed/running 禁升降档；档位变更写日志；Preflight 显示当前档。
-2. **干测试锁解除仪式（§10.21）**：解除=双确认弹窗+条件清单（轮离地或无人近机/急停就位/观察员就位/围栏已配）+写日志；**解除后自动进入 P1**，无直接全性能路径。
-3. **诊断包一键导出（§10.22）**：日志+回放引用+工程快照+硬件画像+版本/系统+链路快照+告警 → zip + manifest 一页摘要；**默认脱敏（绝不含任何密钥/凭据）**；入口=演出报告页与告警横幅。
-4. **片段重跑（§10.23）**："从第 N 段重来"= 回位→就位检查→重 arm→段起点起跑；仅 idle/held 可发起；模式锁下二次确认；与分段彩排共用段落模型。
+## Decision
 
-## 后果与纪律
+1. **First-enable safety ladder (§10.21)**: P1 5% / P2 25% / P3 100% progressive unlock (robot-side clamping, reusing the clock-rate mechanism); manual confirmation to level up; no level changes in armed/running; level changes logged; preflight shows the current level.
+2. **Dry-test-lock unlock ceremony (§10.21)**: unlocking = double-confirmation dialog + condition checklist (wheels off ground or field cleared / e-stop ready / observer in position / geofence configured) + logging; **unlocking always enters P1** — no direct full-performance path.
+3. **One-click diagnostics bundle (§10.22)**: logs + replay references + project snapshot + hardware profile + version/system + link snapshot + alarms → a zip with a one-page manifest; **sanitized by default (never any keys/credentials)**; entries = the show-report page and the alarm banner.
+4. **Segment re-run (§10.23)**: "again from segment N" = return → at-start check → re-arm → start from the segment's start point; only idle/held can initiate; double confirmation under the mode lock; shares the segment model with segment rehearsal.
 
-- **前两项属安全链改动：实现必须过 multi-DS 安全检查单（AGENTS.md 红线 4），提交说明写明验证方式**；P1 阶梯须在首次使能验证日之前就位（分期"立即"）；
-- 诊断包脱敏为硬红线（延伸 §10.18 密钥隔离），发版 checklist 增"诊断包内容审查"项；
-- 本 ADR 编号遵循编号纪律：创建前核查全库最大号为 0022，本 ADR 取 0023（公开库单历史，无并行分支撞号风险）。
+## Consequences & discipline
+
+- **The first two are safety-chain changes: implementation must pass the multi-DS safety checklist (AGENTS.md red line 4), with the verification method written into the commit message**; the P1 ladder must be in place before the first-enable verification day (phased "immediate");
+- Diagnostics-bundle sanitization is a hard red line (extending §10.18 key isolation); the release checklist gains a "diagnostics-bundle content review" item;
+- This ADR's number follows the numbering discipline: the repo max was 0022 before creation; this ADR takes 0023 (single-history public repo, no parallel-branch collision risk).

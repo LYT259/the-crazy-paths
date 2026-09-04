@@ -1,21 +1,23 @@
-# ADR-0017：GHPaths 自有代码采用 Apache-2.0 许可证
+[简体中文](./0017-license-apache2.zh-CN.md) | **English**
 
-日期：2026-08-26 · 状态：已接受（用户指令定稿）
+# ADR-0017: GHPaths own code under Apache-2.0
 
-## 背景
+Date: 2026-08-26 · Status: Accepted (finalized by user instruction)
 
-用户指令（2026-08-26）："以后的 license 用 Apache 2.0"。仓库自 2026-08-18 起无 LICENSE 文件（工程日志遗留项），本决策一并清偿。
+## Background
 
-## 决策
+User instruction (2026-08-26): "use Apache 2.0 for the license going forward". The repo has had no LICENSE file since 2026-08-18 (an engineering-log leftover); this decision clears that debt too.
 
-1. GHPaths 仓库自有代码以 **Apache-2.0** 发布（含机器人端代码 robot/，随仓库同许可）。
-2. **落地清单**（首个 license 提交执行）：仓库根 LICENSE（Apache-2.0 全文）；各 package.json 加 `"license": "Apache-2.0"`；NOTICE.md 列第三方资产与来源；README/AGENTS.md 各加一行；版权行写 "GHPaths contributors"（与 PathBlender 同风格）。
-3. **选型理由**：专利授权条款（社区 PR 与企业协作更稳）；与 ds-rs（MIT/Apache-2.0 双许可）对齐便于双向复用；NOTICE/修改标注要求契合多会话协作的出处纪律。
-4. **兼容性核查（全部兼容）**：PPLib（MIT）、Choreo/ChoreoLib（BSD-3）、AdvantageScope 及资产（BSD-3）、ds-rs（双许可）、GHPathBlender core（MIT，姊妹项目自有决策不变）。OpenDS 只读红线（AGENTS.md 红线 1）不变。
-5. **注意**：与 GPLv2 不兼容（GPLv3 兼容）——ffmpeg 若引入（ADR-0014），LGPL 动态链接可行、GPL 组件隔离为可选下载；发版 checklist 增"第三方 LICENSE/NOTICE 随包保留"；FIRST 场地素材条款照旧按 §8.8 复查（素材不受代码许可覆盖）。
+## Decision
 
-## 后果
+1. GHPaths' own code ships under **Apache-2.0** (including the robot-side code in robot/, same license as the repo).
+2. **Landing checklist** (executed with the first license commit): LICENSE at the repo root (full Apache-2.0 text); `"license": "Apache-2.0"` in each package.json; NOTICE.md listing third-party assets and sources; one line each in README/AGENTS.md; copyright line "GHPaths contributors" (same style as PathBlender).
+3. **Why**: the patent-grant clause (steadier community PRs and corporate collaboration); alignment with ds-rs (MIT/Apache-2.0 dual) eases two-way reuse; NOTICE/modification-marking suits the provenance discipline of multi-session collaboration.
+4. **Compatibility check (all compatible)**: PPLib (MIT), Choreo/ChoreoLib (BSD-3), AdvantageScope and assets (BSD-3), ds-rs (dual), GHPathBlender core (MIT — the sister project's own settled decision stands). The OpenDS read-only red line (AGENTS.md red line 1) stands.
+5. **Notes**: incompatible with GPLv2 (compatible with GPLv3) — if ffmpeg is introduced (ADR-0014), LGPL dynamic linking works and GPL components isolate as optional downloads; the release checklist gains "keep third-party LICENSE/NOTICE with the package"; FIRST field-asset terms still re-checked per §8.8 (assets aren't covered by the code license).
 
-- 任何新包/新文件默认即 Apache-2.0（无需逐个决定）；引入第三方代码时按 AGENTS.md 红线核对许可；
-- 姊妹项目 GHPathBlender 维持 MIT（其报告已定稿），两项目互相依赖方向不受影响；
-- LICENSE 落地前本 ADR 先行——首个实现分支（任一会话）顺手清偿落地清单即可。
+## Consequences
+
+- Any new package/file defaults to Apache-2.0 (no per-item decisions); check licenses per AGENTS.md red lines when importing third-party code;
+- The sister project GHPathBlender stays MIT (settled in its report); the dependency direction between the two projects is unaffected;
+- This ADR precedes the LICENSE landing — the first implementation branch (any session) clears the landing checklist in passing.

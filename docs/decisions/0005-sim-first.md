@@ -1,16 +1,18 @@
-# ADR-0005：仿真先行（无硬件开发回路）
+[简体中文](./0005-sim-first.zh-CN.md) | **English**
 
-日期：2026-08-18 · 状态：已接受
+# ADR-0005: Simulation first (hardware-free dev loop)
 
-## 决策
+Date: 2026-08-18 · Status: Accepted
 
-`sim/fake-robot` 提供「NT4 发布 + DS 端点模拟」的模拟机器人；console / multi-DS 的日常开发先对 sim，实机验证集中在 Phase 0/1 节点做。
+## Decision
 
-## 理由
+`sim/fake-robot` provides simulated robots ("NT4 publishing + DS endpoint emulation"); day-to-day console / multi-DS development targets sim first; real-hardware verification concentrates at Phase 0/1 milestones.
 
-- 硬件不常在手边，DS 端点模拟同时是协议实现的第一个测试夹具（回环验证）；
-- 与 CheesyArena Lite 的 `-dev` 标志同思路（官方社区同样支持无机器人开发）。
+## Rationale
 
-## 硬约束
+- Hardware isn't always at hand; the DS endpoint emulation doubles as the protocol implementation's first test fixture (loop verification);
+- Same idea as CheesyArena Lite's `-dev` flag (the official community also supports robot-free development).
 
-模拟的 DS 端点必须实现与真机一致的使能语义（**停包即失效**），否则测不出安全问题——这是本 ADR 存在的意义，不是可裁剪的细节。
+## Hard constraint
+
+The simulated DS endpoint must implement the same enable semantics as real hardware (**no packets = disabled**), otherwise safety problems stay hidden — this is the point of the ADR, not a cuttable detail.

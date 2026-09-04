@@ -1,24 +1,26 @@
-# ADR-0006：可视化与遥测子系统——自研为主，AdvantageScope 为备胎
+[简体中文](./0006-visualization-telemetry.zh-CN.md) | **English**
 
-日期：2026-08-19 · 状态：已接受
+# ADR-0006: Visualization & telemetry subsystem — build our own, AdvantageScope as fallback
 
-## 背景
+Date: 2026-08-19 · Status: Accepted
 
-用户需求（2026-08-19 确认）：演控台内直观看到每台车的 2D/3D 位置与机构细节（炮塔指向等），以及炮塔电压、速度等遥测曲线；全程录制、事后回放。策略为双轨制——自研视图为主，自研部分出 bug 时可调起真正的 AdvantageScope 顶上。
+## Background
 
-已核实的下游事实：AdvantageScope（BSD-3）支持 NT4 客户端连接任意地址、直接打开 WPILOG（支持多文件自动时间对齐）、Custom Assets 机制（.glb 模型组件 ↔ Pose3d 数组一一对应驱动机构动画）；WPILOG 读取有现成 TS 库（wpilog-parser），写入格式公开。
+User requirement (confirmed 2026-08-19): see each robot's 2D/3D position and mechanism detail (turret orientation etc.) live in the console, plus telemetry curves (turret voltage, speed); full-show recording and after-the-fact replay. Strategy: dual-track — our own views as primary, with real AdvantageScope one step away when our side has a bug.
 
-## 决策
+Verified downstream facts: AdvantageScope (BSD-3) supports NT4 clients connecting to arbitrary addresses, opens WPILOG directly (multi-file auto time alignment), and has a Custom Assets mechanism (.glb model components ↔ Pose3d arrays driving mechanism animation); a ready TS library reads WPILOG (wpilog-parser) and the write format is public.
 
-1. **遥测约定进 show-protocol**：新增 `componentPoses`（Pose3d[]，沿用 AdvantageScope Custom Assets 的组件对应约定）与 `telemetry/*` 数值 topic（炮塔电压/速度等）。机器人端一份 topic 同时喂 GHPaths 与 AdvantageScope。
-2. **3D 视图在 apps/console 内实现**（three.js / react-three-fiber + .glb），模型资产与 AdvantageScope Custom Assets 共用（CAD→Blender→.glb，低模起步）；2D 沿用既有画布。
-3. **录制双格式**：JSONL 为 GHPaths 原生（已落地），新增 **WPILOG 导出**（浏览器阶段做 JSONL→WPILOG 转换器；Tauri 落盘后可直接写）。写入器自研，不引入重依赖。
-4. **AdvantageScope 三条备胎路径**：实时（本地 NT4 聚合转发服务器，AS 连演控机一窗看 6 机，Low Bandwidth 模式）；离线（"在 AdvantageScope 中打开"按钮，文件关联/拖拽）；单机直连排障。
-5. **只依赖 AdvantageScope 公开接口**（NT4、WPILOG、Custom Assets），不碰其内部实现。
+## Decision
 
-## 后果
+1. **Telemetry conventions enter show-protocol**: add `componentPoses` (Pose3d[], following AdvantageScope Custom Assets' component convention) and `telemetry/*` numeric topics (turret voltage/speed etc.). One robot-side topic set feeds both GHPaths and AdvantageScope.
+2. **The 3D view lives in apps/console** (three.js / react-three-fiber + .glb); model assets are shared with AdvantageScope Custom Assets (CAD→Blender→.glb, low-poly start); 2D stays on the existing canvas.
+3. **Dual recording formats**: JSONL is GHPaths-native (landed); add **WPILOG export** (browser stage: a JSONL→WPILOG converter; direct writing once Tauri persists). The writer is ours; no heavy dependency.
+4. **Three AdvantageScope fallback paths**: live (a local NT4 aggregation-forwarder server; AS connects to the console to watch all 6 robots in one window, Low Bandwidth mode); offline (an "Open in AdvantageScope" button, file association/drag-drop); single-robot direct connection for debugging.
+5. **Depend only on AdvantageScope's public interfaces** (NT4, WPILOG, Custom Assets); never its internals.
 
-- 优先级：遥测图表 + WPILOG 导出（Phase 2 收尾候选）→ 3D 全场监控 → 3D 机构姿态与模型管线（Phase 3）；
-- 3D 模型是美术工作量大于编码工作量，几何体占位起步；
-- AS 升级不影响本系统（只走公开接口）；
-- 风险与缓解见报告第十节新增两行。
+## Consequences
+
+- Priority: telemetry charts + WPILOG export (Phase 2 finish candidates) → 3D field monitoring → 3D mechanism poses and the model pipeline (Phase 3);
+- 3D models are more art than code; start with placeholder geometry;
+- AS upgrades don't affect this system (public interfaces only);
+- Risks and mitigations: two new rows in report §10.

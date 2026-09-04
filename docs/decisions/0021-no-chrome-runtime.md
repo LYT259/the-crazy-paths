@@ -1,21 +1,23 @@
-# ADR-0021：运行时零 Chrome 依赖——无 Chrome 电脑开箱即用
+[简体中文](./0021-no-chrome-runtime.zh-CN.md) | **English**
 
-日期：2026-08-27 · 状态：已接受
+# ADR-0021: Zero Chrome dependency at runtime — works out of the box on Chrome-less machines
 
-## 背景
+Date: 2026-08-27 · Status: Accepted
 
-用户指令（2026-08-27）：用户电脑上没有 Google Chrome 也要能正常运行并正常使用本软件。核查（同日）：Tauri 打包用**系统 WebView**（macOS WKWebView / Windows WebView2 / Linux WebKitGTK），bundle 不含不检测 Chromium 组件；仓库全部 Chrome 引用位于测试脚本（playwright-core + 系统 Chrome，`channel:'chrome'`），且 playwright-core 已在 devDependencies。"依赖 Chrome"的观感来自开发期浏览器形态与测试工具链，非产品运行时。
+## Background
 
-## 决策
+User instruction (2026-08-27): the software must run and work normally on machines without Google Chrome. Same-day verification: Tauri packaging uses the **system WebView** (macOS WKWebView / Windows WebView2 / Linux WebKitGTK); the bundle contains and detects no Chromium components; all Chrome references in the repo live in test scripts (playwright-core + system Chrome, `channel:'chrome'`), and playwright-core is already a devDependency. The "depends on Chrome" impression comes from the dev-era browser form and the test toolchain, not the product runtime.
 
-1. **运行时红线**：`src/` 应用源码不得调用/检测/要求 Chrome；外链走系统默认浏览器（Tauri opener），不做浏览器特判。
-2. **发版验收项**：每个正式版本在未安装 Chrome 的全新 macOS（干净 VM 或卸载机）上装 dmg → 首启 → 模拟演出全流程跑通；列入发版 checklist。
-3. **CI 静态检查**：`src/` 禁现 chrome/chromium 引用，防测试依赖渗入运行时；playwright-core 维持 devDependencies。
-4. **可选**：冒烟脚本 channel 参数化（WebKit/Firefox headless），降低测试基建对 Chrome 单渠道偏依赖——不阻塞。
-5. Windows/Linux 平台会话在其 CI/实测中各自确认同条款（WebView2/WebKitGTK 均系统级提供）。
+## Decision
 
-## 后果
+1. **Runtime red line**: `src/` app code must not call/detect/require Chrome; external links go through the system default browser (Tauri opener), with no browser special-casing.
+2. **Release acceptance item**: every official version installs its dmg on a fresh Chrome-less macOS (clean VM or an uninstalled machine) → first run → a full simulated show; added to the release checklist.
+3. **CI static check**: `src/` must contain no chrome/chromium references, preventing test dependencies from leaking into the runtime; playwright-core stays a devDependency.
+4. **Optional**: parameterize the smoke scripts' channel (WebKit/Firefox headless) to reduce single-channel reliance — non-blocking.
+5. Windows/Linux platform sessions confirm the same clause in their CI/verification (WebView2/WebKitGTK are system-provided).
 
-- 该保证本质上是把既有架构事实固化为条款——实现成本≈0，价值在验收与防回归；
-- 发版 checklist（ADR-0007 v2）新增一项；Windows/Ubuntu 平台引导文档的验收清单同步引用本 ADR；
-- 测试脚本的 Chrome 依赖不受影响（dev 环境装有 Chrome 即可），但不得以任何形式进入 release 流程。
+## Consequences
+
+- The guarantee mostly codifies an existing architectural fact — implementation cost ≈ 0; the value is acceptance and regression prevention;
+- One item added to the release checklist (ADR-0007 v2); the Windows/Ubuntu platform guides' acceptance lists reference this ADR;
+- Test scripts' Chrome reliance is unaffected (dev machines having Chrome suffices) but must never enter the release flow in any form.

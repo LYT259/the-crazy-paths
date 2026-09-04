@@ -1,36 +1,38 @@
-# ADR-0014：多设备演出、音视频卡点、无硬件模拟（v1.12 用户指令批次）
+[简体中文](./0014-multidevice-media-sim.zh-CN.md) | **English**
 
-日期：2026-08-26 · 状态：已接受（部分修订 ADR-0010 的"双机热备"排除项）
+# ADR-0014: Multi-device shows, AV cue points, hardware-free simulation (v1.12 user-instruction batch)
 
-## 背景
+Date: 2026-08-26 · Status: Accepted (partially revises ADR-0010's "dual hot standby" exclusion)
 
-用户指令（2026-08-26）三项：① 多设备连接演出——主控 + 监视/急停/备选设备，主控意外时其他设备可续演或急停；② 音视频导入（MP3 及多格式含苹果专属、MP4 及常见格式）与卡点（到音频某时刻/帧机器人停顿或做动作）；③ 无硬件模拟——不连机器人完整模拟演出，导入 CAD 模型后如 AS/SmartDashboard/Elastic 看到实时整机与机构状态。
+## Background
 
-其中 ① 与 ADR-0010"明确不做：双机热备演控台"冲突——本 ADR 按用户指令修订该排除项的范围。
+User instruction (2026-08-26), three items: ① multi-device shows — a master plus monitor/e-stop/standby devices; when the master fails, others can continue the show or e-stop; ② audio/video import (MP3 and many formats incl. Apple-native; MP4 and common video) with cue points (pause or act at a given audio time/frame); ③ hardware-free simulation — run a whole simulated show without robots; after importing CAD models, see live whole-robot and mechanism state like AS/SmartDashboard/Elastic.
 
-## 决策
+Item ① conflicts with ADR-0010's explicit "dual hot-standby console" exclusion — this ADR narrows that exclusion per the user's instruction.
 
-1. **多设备演出（§10.10）——有界方案**：
-   - "单主控时钟"与 DS 单发约束**不变**：主控唯一持有演出时钟与 multi-DS 心跳；
-   - 监视端（Observer）= 应用只读实例/浏览器页面，经演出局域网连主控（数据源 = NT 聚合转发服务器，复用 §8.5 路径 1）；与 §10.2-5 大屏视图互补；
-   - **任意急停**：任何已连入设备的急停按钮经主控控制 API 转发（百毫秒级）；主控失联 = 看门狗自动全停（无需操作的安全态）；
-   - **备机有损接管**：备机同步工程文件 + 段落指针，主控失联后人工确认晋升（承接心跳/时钟 → 重 arm → 续演）；秒级停顿是诚实边界；
-   - **"零停顿无缝热备"维持排除**（ADR-0010 原判断对此形态依然成立，§10.5 已修订表述）；
-   - 控制 API 从 localhost:5899 扩展为局域网监听 + 设备配对令牌；急停最高优先级。
-2. **音视频导入与卡点（§10.11）**：
-   - 主从不变：演出时钟为 master、媒体为 follower（漂移重同步）；
-   - 格式矩阵以 macOS 系统解码为准（Tauri=WKWebView）：音频一等公民 MP3/AAC/M4A/WAV/AIFF/ALAC/FLAC，视频一等公民 MP4(H.264/H.265)/MOV；OGG/Opus/WebM 等导入时转码；ProRes/DNxHD 走 H.264 代理；
-   - **卡点复用 §9.2 事件标记系统**（同一事件总线）：媒体打点 → 演出时钟事件 → 三类动作（hold 停顿/机构动作/段落切换）；"到某一帧" = 帧号换算演出时钟时刻，非逐帧同步；
-   - 卡点在录制回放中同步显示。
-3. **无硬件模拟与 CAD 状态可视化（§10.12）**：
-   - fake-robot 升格为一键"模拟演出"模式（进程托管、零配置），整场回归测试（§10.6-4）建立其上；
-   - CAD 语义 = §8.4 的 .glb 管线（与 AS Custom Assets 同构）；新增**模拟侧机构数据生成**（按事件/卡点生成 componentPoses 机构轨迹）；
-   - **管道不变量**：模拟与实况同协议同可视化，所见即所得；仪表盘能力由 §8.4 遥测面板承担。
+## Decision
 
-## 后果
+1. **Multi-device shows (§10.10) — a bounded scheme**:
+   - "Single master clock" and the DS single-sender constraint are **unchanged**: only the master owns the show clock and the multi-DS heartbeat;
+   - Observer devices = read-only app instances/browser pages on the show LAN (data source = the NT aggregation forwarder, reusing §8.5 path 1); complements the §10.2-5 big-screen view;
+   - **E-stop from anywhere**: any connected device's e-stop forwards through the master's control API (sub-second); master lost = watchdog auto-stops everything (a safe state requiring no operator);
+   - **Standby lossy takeover**: the standby syncs the project file + segment pointer; after master loss, a human confirms promotion (inherit heartbeat/clock → re-arm → resume); a seconds-scale pause is the honest boundary;
+   - **"Zero-downtime seamless hot standby" stays excluded** (ADR-0010's reasoning holds for that shape; §10.5 wording revised);
+   - The control API grows from localhost:5899 to LAN listening + device pairing tokens; e-stop has top priority.
+2. **AV import and cue points (§10.11)**:
+   - Master/slave unchanged: the show clock is master, media follow (resync on drift);
+   - The format matrix follows macOS system codecs (Tauri = WKWebView): first-class audio MP3/AAC/M4A/WAV/AIFF/ALAC/FLAC, first-class video MP4 (H.264/H.265)/MOV; OGG/Opus/WebM etc. transcode on import; ProRes/DNxHD via H.264 proxies;
+   - **Cue points reuse the §9.2 event-marker system** (same event bus): media mark → show-clock event → three action types (hold pause / mechanism action / segment switch); "at a given frame" = frame number converted to a show-clock time, not per-frame sync;
+   - Cue points display in synced replay.
+3. **Hardware-free simulation and CAD state visualization (§10.12)**:
+   - fake-robot is upgraded to a one-click "simulate show" mode (process-hosted, zero config); whole-show regression testing (§10.6-4) builds on it;
+   - CAD semantics = the §8.4 .glb pipeline (isomorphic with AS Custom Assets); adds **sim-side mechanism data generation** (componentPoses mechanism trajectories per event/cue);
+   - **Pipeline invariant**: simulation and live share protocol and visualization — what you see is what you get; dashboard duty stays with the §8.4 telemetry panels.
 
-- ADR-0010 的"双机热备"排除项范围收窄为"零停顿无缝接管"（其状态行已注记本 ADR）；
-- 控制 API 局域网化引入攻击面——配对令牌 + 只读/急停权限分级为强制项，进 multi-DS 安全检查单；
-- §10.8-1 操作手册新增"备机晋升"与"多设备急停"流程；Preflight 闸门加"备机在线"可选绿项；
-- 媒体解码依赖 macOS 版本——发版 checklist 加"当季 macOS 解码矩阵实测"；ffmpeg sidecar 的打包合规（LGPL/GPL）在实现时定案（优先系统解码，ffmpeg 仅转码工具）；
-- 模式优先级：多设备 Phase 4（监视/急停先行）、音视频 Phase 4（与音乐同步合并）、模拟模式 Phase 3（回归测试已依赖）。
+## Consequences
+
+- ADR-0010's "dual hot standby" exclusion narrows to "zero-downtime seamless takeover" (its status line notes this ADR);
+- LAN-izing the control API adds attack surface — pairing tokens + read-only/e-stop permission tiers are mandatory, joining the multi-DS safety checklist;
+- §10.8-1's runbook gains "standby promotion" and "multi-device e-stop" flows; the preflight gate gains an optional "standby online" green item;
+- Media decoding depends on the macOS version — the release checklist gains "test the season's macOS codec matrix"; ffmpeg sidecar packaging compliance (LGPL/GPL) is decided at implementation (system codecs first; ffmpeg only as a transcoding tool);
+- Priority: multi-device Phase 4 (monitor/e-stop first), AV Phase 4 (merged with music sync), simulation mode Phase 3 (regression testing already depends on it).

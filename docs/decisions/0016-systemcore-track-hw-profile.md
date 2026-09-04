@@ -1,26 +1,28 @@
-# ADR-0016：Systemcore 触发式支持轨道 + 硬件画像
+[简体中文](./0016-systemcore-track-hw-profile.zh-CN.md) | **English**
 
-日期：2026-08-26 · 状态：已接受
+# ADR-0016: Systemcore trigger-based track + hardware profiles
 
-## 背景
+Date: 2026-08-26 · Status: Accepted
 
-用户指令（2026-08-26）两项：① 软件需支持 Systemcore 新控制体系；② UI 上显示每台机器人实机硬件（roboRIO 1.0/2.0、哪款 Radio）。
+## Background
 
-关于 ① 的工程事实：multi-DS 实现的是 roboRIO DS 协议（2020~2026 系，冻结 2026，ADR-0004）；Systemcore 的新 DS 闭源、协议未公开文档化——协议事实可得之前无法做工程承诺。
+User instruction (2026-08-26), two items: ① the software must support the Systemcore new control system; ② the UI shows each robot's real hardware (roboRIO 1.0/2.0, which radio).
 
-## 决策
+Engineering facts on ①: multi-DS implements the roboRIO DS protocol (2020~2026 line, frozen 2026, ADR-0004); Systemcore's new DS is closed-source with no public protocol documentation — no engineering promises before protocol facts are obtainable.
 
-1. **Systemcore = 触发式轨道（§10.14）**：目标入册、架构就位、执行等触发——
-   - 架构准备随主线：multi-DS **协议后端抽象**（roboRIO-2026 后端即现有实现，Systemcore 后端未来挂载）；监控侧基于 NT4，若 Systemcore 延续 NT（大概率，待实物验证）直接复用；
-   - 触发条件（其一即立项）：采购 Systemcore 机器人 / 官方公开协议文档（跟踪 FirstDriverStation-Public alpha 仓库）/ 可靠开源 DS 实现；
-   - 触发后工作包：协议抓包定案（复制 roboRIO multi-DS 方法论）→ 后端实现 → 混合编队（roboRIO + Systemcore 同场）→ 回归扩轨；
-   - **不动摇 ADR-0004**：roboRIO 线维持 2026 冻结；Systemcore 线用 2027+ 栈，两线并存。
-2. **硬件画像（§10.15）三层来源**：robot 端自动上报 RIO 型号/镜像（NT topic `<机器人>/hardware`，device-tree 区分 1.0/2.0）；无线电型号入机器人档案（Phase 0 盘点录入，无法从机器人侧可靠探测）；无线电指纹探测仅辅助提示。展示位 = 机器人档案面板（权威）+ 画布悬停卡；Preflight 加"档案-实机一致"黄牌校验；上报值变化记为健康事件。
-3. 报告同步修订：§5.4、§十一（替代方案表）、§十二（风险表）中"再评估 Systemcore"的表述更新为"触发式轨道已入册"。
+## Decision
 
-## 后果
+1. **Systemcore = a trigger-based track (§10.14)**: the goal is recorded, the architecture is prepared, execution waits for a trigger —
+   - Architecture prep rides the mainline: a multi-DS **protocol backend abstraction** (the roboRIO-2026 backend is today's implementation; a Systemcore backend mounts later); monitoring rides NT4 and reuses directly if Systemcore keeps NT (likely, to be verified on hardware);
+   - Trigger conditions (any one starts the project): purchasing Systemcore robots / official public protocol docs (watch the FirstDriverStation-Public alpha repo) / a reliable open-source DS implementation;
+   - Work packages after trigger: settle the protocol via captures (copying the roboRIO multi-DS methodology) → backend implementation → mixed fleets (roboRIO + Systemcore on one field) → extended regression tracks;
+   - **ADR-0004 stands**: the roboRIO line stays frozen at 2026; the Systemcore line uses the 2027+ stack; the two coexist.
+2. **Hardware profiles (§10.15), three source layers**: the robot auto-reports RIO model/image (NT topic `<robot>/hardware`; device-tree distinguishes 1.0/2.0); the radio model enters the robot profile (typed during the Phase 0 inventory — not reliably probeable robot-side); radio fingerprint probing is a hint only. Display = the robot-profile panel (authoritative) + canvas hover card; preflight gains a "profile matches hardware" yellow check; reported-value changes are logged as health events.
+3. Report sync: §5.4, §11 (alternatives table), §12 (risk table) — "re-evaluate Systemcore" wordings update to "trigger-based track recorded".
 
-- Phase 0 硬件盘点表升级为"盘点成果即档案数据"（导入机器人档案，软件里活显示）；
-- 协议后端抽象属 multi-DS 结构改动——实现时过其安全检查单口径（行为不得变，仅结构隔离）；
-- Systemcore 轨道无固定排期——需求表与路线图均标注触发条件，防止被误读为已承诺交付；
-- 混合编队是远期形态：硬件画像从第一天区分硬件系别，为它预留 UI 语义。
+## Consequences
+
+- The Phase 0 hardware inventory table upgrades to "inventory results are profile data" (imported into robot profiles, live in the software);
+- The protocol backend abstraction restructures multi-DS — implementation passes its safety checklist lens (behavior unchanged, structure isolated only);
+- The Systemcore track has no fixed schedule — both the requirements table and roadmap note the trigger conditions, preventing it from being read as a delivery promise;
+- Mixed fleets are a long-term shape: hardware profiles distinguish hardware lineage from day one, reserving UI semantics for it.

@@ -1,49 +1,51 @@
-# 演出版 1.0 范围裁剪（§10.8-3）
+[简体中文](./SHOW-V1-SCOPE.zh-CN.md) | **English**
 
-> 从 25+ 项已实现功能中圈定第一场演出真正需要的子集。写死——关键路径不被功能清单稀释。
-> 定稿日期：2026-08-26;首演后复盘修订。
+# Show Edition 1.0 scope cut (§10.8-3)
 
-## 演出版 1.0 包含（= 首场演出开演时操作员能用的）
+> Carve out, from the 25+ implemented features, the subset the first show actually needs. Frozen — the critical path must not be diluted by the feature list.
+> Finalized 2026-08-26; revised after the premiere retrospective.
 
-| 功能 | 场景 |
+## In Show Edition 1.0 (= what the operator can use at the first show)
+
+| Feature | Scenario |
 |---|---|
-| 2D 全场画布 + 轨迹 | 演出全程主视图 |
-| 启动/暂停/继续/结束演出 | 核心演出控制 |
-| 逐机/全部 使能/失能/急停 | 安全控制 |
-| 排练速度缩放 0.25~1.0× | 彩排 |
-| 演出模式锁 | 正式演出防误触 |
-| Preflight 闸门（预检面板） | 开演前检查 |
-| 部署排练（编辑器一键真实开演） | 排练 |
-| 仿真预演（编辑器内动画） | 编舞 |
-| 队形模板库 + 路径平滑 + 事件标记 | 编舞 |
-| 航点事件（炮塔转向） | 机构动作 |
-| 统一时间轴（六机同屏） | 排练/编排 |
-| 撤销/重做 | 编排 |
-| 演出配置包（存/载） | 排练连续性 |
-| 录制 + JSONL/WPILOG/CSV/演出报告导出 | 复盘 |
-| 回放（倍速/逐帧/对比） | 复盘 |
-| 3D 全场监控 + 相机预设 + 炮塔跟随 | 监视 |
-| 一键回位 | 演出前/后 |
-| 排练打点笔记 | 排练 |
-| 静态障碍 + 碰撞检测 | 安全 |
-| 电池监控（预检+曲线+数值表） | 安全 |
+| 2D full-field canvas + trails | Main view throughout the show |
+| Start / hold / resume / end show | Core show control |
+| Per-robot / all enable / disable / e-stop | Safety control |
+| Rehearsal speed scaling 0.25~1.0× | Rehearsal |
+| Show-mode lock | Misclick protection for the real show |
+| Preflight gate (preflight panel) | Pre-show checks |
+| Deploy rehearsal (one-click real run from the editor) | Rehearsal |
+| Simulation preview (in-editor animation) | Choreography |
+| Formation template library + path smoothing + event markers | Choreography |
+| Waypoint events (turret turns) | Mechanism actions |
+| Unified timeline (six robots on one screen) | Rehearsal/choreography |
+| Undo/redo | Choreography |
+| Show bundle (save/load) | Rehearsal continuity |
+| Recording + JSONL/WPILOG/CSV/show-report export | Retrospective |
+| Replay (speed/frame-step/compare) | Retrospective |
+| 3D field monitoring + camera presets + turret follow | Monitoring |
+| One-click return | Before/after the show |
+| Rehearsal cue notes | Rehearsal |
+| Static obstacles + collision detection | Safety |
+| Battery monitoring (preflight + curve + value table) | Safety |
 
-## 演出版 1.0 不包含（已实现但首演不依赖）
+## Not in Show Edition 1.0 (implemented but the premiere doesn't depend on it)
 
-- 多语言切换（首演操作员固定中文;三语机制在但不开）
-- 场地地图导入（首演用默认舞台或内置 FRC 场地）
-- AS 聚合转发 / 在 AS 中打开（备胎,装机清单可选）
-- 应用内更新（首演后远程升级）
-- 首启向导（装好即跳过）
+- Language switching (the premiere operator is fixed on Chinese; the trilingual machinery exists but stays off)
+- Field-map import (premiere uses the default stage or the built-in FRC field)
+- AS aggregation forwarder / open-in-AS (fallback; optional on the setup checklist)
+- In-app update (remote upgrades after the premiere)
+- First-run wizard (skipped once installed)
 
-## 演出版 1.0 明确排除（未实现 / Phase 4+）
+## Explicitly excluded from Show Edition 1.0 (unimplemented / Phase 4+)
 
-- 音视频卡点、视频同步回放（首演无媒体需求）
-- 多设备演出 / 备机接管（单操作员足够）
-- 机器人档案（sim 阶段统一参数）
-- 通用 NT topic 浏览器、实时调参写回（排障用 AS 备胎）
-- 机器人端日志下载、链路质量面板（首演后按需求启动）
+- AV cue points, video-synced replay (no media needs at the premiere)
+- Multi-device shows / standby takeover (a single operator suffices)
+- Robot profiles (uniform parameters in the sim stage)
+- Generic NT topic browser, live parameter write-back (AS fallback for debugging)
+- Robot-side log download, link-quality panel (start after the premiere as needed)
 
-## 验收标准
+## Acceptance criteria
 
-"演出版 1.0" = Runbook 第五章的故障决策树全部可执行 + Preflight 全绿 + 一场完整演出零中断。
+"Show Edition 1.0" = every failure decision tree in Runbook §5 is executable + preflight all green + one full show with zero interruptions.

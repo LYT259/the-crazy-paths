@@ -1,20 +1,22 @@
-# ADR-0009：三工具功能对标——按"表演有用"甄别，非全量照搬
+[简体中文](./0009-feature-parity-triage.zh-CN.md) | **English**
 
-日期：2026-08-21 · 状态：已接受
+# ADR-0009: Feature-parity triage across the three tools — include by "useful for shows", not wholesale copying
 
-## 背景
+Date: 2026-08-21 · Status: Accepted
 
-用户需求（2026-08-21）：GHPaths 要"集成 AdvantageScope、Choreo、PathPlanner 的全部功能"。经确认口径为**按需甄别**：有用的全收，无用的写明理由排除。此前计划书（v1.0~v1.6）从未以"集大成三者"为定位，此需求为本 ADR 首次入册。
+## Background
 
-## 决策
+User requirement (2026-08-21): GHPaths should "integrate all features of AdvantageScope, Choreo, and PathPlanner". The agreed reading is **triage by need**: everything useful is in, everything not is excluded with stated reasons. Earlier plan versions (v1.0~v1.6) never positioned GHPaths as a superset of the three; this requirement enters the record with this ADR.
 
-1. 以报告第九节的三张甄别矩阵（PP / Choreo / AS）为"要不要做某功能"的**单一事实来源**；后续需求变化在第九节更新，不另起炉灶。
-2. **纳入 10 项**（挂接路线图）：路径事件标记（PP，Phase 3）、实时热重载（PP，Phase 4）、通用 NT topic 浏览器+绘图（AS，Phase 3）、数值表（AS，Phase 3）、实时调参写回（AS，Phase 3）、控制台日志（AS，Phase 3~4，数据源待核实）、视频同步回放（AS，Phase 4）、规划 vs 实际偏差渲染（PP Telemetry，Phase 3）、Swerve 模块视图（AS，Phase 3 可选）、CSV 导出（AS，Phase 3）；另：静态障碍（Choreo）以规划期形态并入碰撞检测、差速底盘为标注性支持（跟随端 PPLib 原生）。
-3. **排除项及理由**（表格为准）：比赛专用（auto 例程、动态目标追踪——演出时间轴已等价/无对应物）、厂商平台专用（Phoenix 诊断、FTC/RLOG、URCL——走 AS 备胎）、表演无用（Joysticks——全自动无手柄；XR；Points/Metadata）、职责错位（PP 模块配置 GUI——机器人端工程职责）、确定性原则（运行时自主避障——表演不做自主决策）。
-4. **可选增强不阻塞主线**：时间最优优化器集成（Choreo/trajoptlib）、2D 机构示意图、多日志自研对比。
+## Decision
 
-## 后果
+1. The three triage matrices in report §9 (PP / Choreo / AS) are the **single source of truth** for "build a feature or not"; future requirement changes update §9, not a new ledger.
+2. **10 items in** (mapped to the roadmap): path event markers (PP, Phase 3), live hot-reload (PP, Phase 4), generic NT topic browser + plotting (AS, Phase 3), value table (AS, Phase 3), live parameter write-back (AS, Phase 3), console log (AS, Phase 3~4, data source to be verified), video-synced replay (AS, Phase 4), planned-vs-actual deviation rendering (PP Telemetry, Phase 3), swerve module view (AS, Phase 3 optional), CSV export (AS, Phase 3); plus: static obstacles (Choreo) folded into collision checking as a planning-time shape, differential drive as annotation-level support (follower side is PPLib-native).
+3. **Exclusions with reasons** (the table is authoritative): competition-only (auto routines, dynamic target tracking — the show timeline already covers it / no equivalent), vendor-platform-specific (Phoenix diagnostics, FTC/RLOG, URCL — via the AS fallback), useless for shows (Joysticks — fully automated, no gamepads; XR; Points/Metadata), wrong ownership (PP module-config GUI — robot-side engineering), determinism principle (runtime autonomous obstacle avoidance — shows don't make autonomous decisions).
+4. **Optional enhancements that don't block the mainline**: time-optimal optimizer integration (Choreo/trajoptlib), 2D mechanism schematics, self-built multi-log comparison.
 
-- Phase 3/4 范围显著扩大（Phase 3 新增 6 项、Phase 4 新增 4 项）——工期数量级估计不变，但 Phase 3 的"多机路径编辑器"核心优先级最高，甄别新增项排在其后；
-- 排除项不是永久承诺：若未来 GHPaths 用于比赛场景，auto 例程、目标追踪等需重启评估（届时以新 ADR 取代本 ADR 相应条目）；
-- "全部功能"的验收口径 = 第九节矩阵，避免开放式范围蔓延。
+## Consequences
+
+- Phase 3/4 scope grows markedly (Phase 3 +6, Phase 4 +4) — order-of-magnitude schedule unchanged, but the Phase 3 "multi-robot path editor" core stays top priority; triage additions queue behind it;
+- Exclusions are not permanent promises: if GHPaths is ever used for competition, auto routines and target tracking reopen (a new ADR then supersedes the relevant entries);
+- The acceptance criterion for "all features" = the §9 matrices, preventing open-ended scope creep.
