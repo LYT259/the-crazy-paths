@@ -1007,6 +1007,8 @@ button:disabled {
   padding: 20px 24px;
   min-width: 320px;
   max-width: 440px;
+  max-height: min(84vh, 780px);
+  overflow-y: auto;
   box-shadow: 0 24px 70px var(--shadow), 0 0 0 0.5px var(--border-strong);
 }
 

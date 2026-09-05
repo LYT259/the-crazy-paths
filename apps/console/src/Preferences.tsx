@@ -10,6 +10,7 @@ import { BUILTIN_FIELDS } from './useFieldMap';
 import { persistedSet } from './appStorage';
 import { setUnitPref, useUnitPref } from './unitPref';
 import { setUpdateChannel, useUpdateChannel } from './updateChannel';
+import { AiProviderSettings } from './AiProviderSettings';
 import { setThemePref, useThemePref } from './themePref';
 import { setDryTest, useDryTest } from './dryTest';
 import { FieldMapDialog } from './FieldMapDialog';
@@ -226,6 +227,8 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
               </button>
             </div>
             <p className="prefs-hint">{S.unitHint}</p>
+            <p className="prefs-section">{S.aiSection}</p>
+            <AiProviderSettings />
             <p className="prefs-section">{S.updSection}</p>
             <div className="prefs-options" role="radiogroup" aria-label={S.updChannelSection}>
               <button

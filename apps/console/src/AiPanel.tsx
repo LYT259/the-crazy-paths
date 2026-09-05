@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from './i18n';
-import { GearIcon, SparkIcon } from './NavIcons';
+import { SparkIcon } from './NavIcons';
 import {
   executeAiTool, aiChat, buildWorkspaceContext, AI_PROVIDERS, AI_TIER_ORDER, migrateApproval,
   type AiApprovalLevel, type AiConfig, type AiEffort,
@@ -65,15 +65,6 @@ interface ConfigHistEntry {
   model: string;
   approval: string;
   effort: string;
-}
-
-function loadHist(): ConfigHistEntry[] {
-  try {
-    const raw = localStorage.getItem(HIST_KEY);
-    if (!raw) return [];
-    const v = JSON.parse(raw) as ConfigHistEntry[];
-    return Array.isArray(v) ? v : [];
-  } catch { return []; }
 }
 
 /** 档位显示名（兼容历史记录里的旧值） */
@@ -186,15 +177,12 @@ export function AiPanel({ ctx, onClose }: {
   const [aiProvider, setAiProvider] = useState(() => localStorage.getItem('ghpaths.ai.provider') ?? 'glm');
   const [aiModel, setAiModel] = useState(() => localStorage.getItem('ghpaths.ai.model') ?? '');
   const [aiKey, setAiKey] = useState(() => localStorage.getItem('ghpaths.ai.key') ?? '');
-  const [showKey, setShowKey] = useState(false);
   const [approval, setApproval] = useState<AiApprovalLevel>(() => migrateApproval(localStorage.getItem('ghpaths.ai.approval')));
   const [effort, setEffort] = useState<AiEffort>(() => {
     const v = localStorage.getItem('ghpaths.ai.effort');
     return v === 'low' || v === 'high' ? v : 'med';
   });
-  const [cfgOpen, setCfgOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
-  const [hist, setHist] = useState<ConfigHistEntry[]>(loadHist);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const msgsRef = useRef<HTMLDivElement | null>(null);
 
@@ -213,25 +201,26 @@ export function AiPanel({ ctx, onClose }: {
       approval: k === 'approval' ? v : approval,
       effort: k === 'effort' ? v : effort,
     };
-    setHist((h) => {
+    try {
+      const prev = JSON.parse(localStorage.getItem(HIST_KEY) ?? '[]') as ConfigHistEntry[];
+      const h = Array.isArray(prev) ? prev : [];
       const last = h[0];
-      if (last && last.provider === next.provider && last.model === next.model
-        && last.approval === next.approval && last.effort === next.effort) return h;
-      const nh = [next, ...h].slice(0, HIST_MAX);
-      try { localStorage.setItem(HIST_KEY, JSON.stringify(nh)); } catch { /* */ }
-      return nh;
-    });
+      if (!(last && last.provider === next.provider && last.model === next.model
+        && last.approval === next.approval && last.effort === next.effort)) {
+        localStorage.setItem(HIST_KEY, JSON.stringify([next, ...h].slice(0, HIST_MAX)));
+      }
+    } catch { /* */ }
   };
 
   // 弹层/加号菜单 Esc 关闭
   useEffect(() => {
-    if (!cfgOpen && !plusOpen) return;
+    if (!plusOpen) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') { setCfgOpen(false); setPlusOpen(false); }
+      if (e.key === 'Escape') setPlusOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cfgOpen, plusOpen]);
+  }, [plusOpen]);
 
   // 多线程
   const [threads, setThreads] = useState<Thread[]>(loadThreads);
@@ -342,9 +331,6 @@ export function AiPanel({ ctx, onClose }: {
             ✧ {S.aiNewChat}
           </button>
         )}
-        <button className="ai-cfg-btn" title={S.aiSection} aria-label={S.aiSection} aria-expanded={cfgOpen} onClick={() => setCfgOpen((v) => !v)}>
-          <GearIcon />
-        </button>
         <button className="ai-head-ghost" title={S.aiPanel} aria-label={S.aiPanel} onClick={onClose}>✕</button>
       </div>
       {disabled && <p className="ai-locked-banner">{S.aiDisabled}（演出态/模式锁）</p>}
@@ -459,67 +445,6 @@ export function AiPanel({ ctx, onClose }: {
         </>
       )}
 
-      {/* ---------- 设置层（整层即面板,无外框;发丝线分区） ---------- */}
-      {cfgOpen && (
-        <div className="ai-config" role="dialog" aria-label={S.aiSection}>
-          <div className="ai-config-head">
-            <h2>{S.aiSection}</h2>
-            <button aria-label={S.aiClose} title={S.aiClose} onClick={() => setCfgOpen(false)}>✕</button>
-          </div>
-          <div className="ai-cfg-sec">
-            <p className="ai-cfg-label">{S.aiProvider}</p>
-            <AiDropdown label={S.aiProvider} value={prov.label} up={false}
-              items={AI_PROVIDERS.map((p) => ({
-                key: p.id, label: p.label, desc: p.baseUrl, check: p.id === aiProvider,
-              }))}
-              onPick={(id) => {
-                setAi('provider', id);
-                const p = AI_PROVIDERS.find((x) => x.id === id);
-                if (p) setAi('model', p.model);
-              }} />
-          </div>
-          <div className="ai-cfg-sec">
-            <p className="ai-cfg-label">{S.aiApiKey}</p>
-            <div className="ai-key-field">
-              <input type={showKey ? 'text' : 'password'} value={aiKey}
-                onChange={(e) => setAi('key', e.target.value)} placeholder="sk-..." />
-              <button className="ai-key-eye" aria-label={showKey ? S.aiHideKey : S.aiShowKey}
-                title={showKey ? S.aiHideKey : S.aiShowKey} onClick={() => setShowKey((v) => !v)}>
-                {showKey ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M9.9 5.2A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17 17 0 0 1-3.1 4M6.6 6.6A16.7 16.7 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6M10 10a2.8 2.8 0 1 0 4 4" />
-                    <path d="M3.5 3.5l17 17" />
-                  </svg>
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
-                    <circle cx="12" cy="12" r="2.8" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-          {hist.length > 0 && (
-            <div className="ai-cfg-sec">
-              <p className="ai-cfg-label">{S.aiCfgHist}</p>
-              <ul className="ai-cfg-hist">
-                {hist.map((h, i) => (
-                  <li key={i}>
-                    <span className="ai-hist-at">{h.at}</span>
-                    <span className="ai-hist-body">
-                      {AI_PROVIDERS.find((p) => p.id === h.provider)?.label ?? h.provider} · {h.model} ·{' '}
-                      {tierName(h.approval, S)} ·{' '}
-                      {h.effort === 'low' ? S.aiEffortFast : h.effort === 'high' ? S.aiEffortDeep : S.aiEffortStd}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 

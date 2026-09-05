@@ -44,21 +44,20 @@ await page.locator('.pe-group button').nth(0).click(); // Choreo .traj
 const d = await dl;
 ok(`Choreo 导出（${d.suggestedFilename()}）`, /\.traj$/.test(d.suggestedFilename()));
 
-// ---- 3. 智能体（2026-08-30 重做:列表首页 → 进聊天 → 设置层自绘下拉切供应商） ----
+// ---- 3. 智能体（2026-09-05:AI 设置统一收进 Preferences;面板只留聊天） ----
 await page.locator('header .ai-open-btn').click();
 await page.locator('.ai-threads').waitFor();
 ok('智能体首页=对话列表', (await page.locator('.ai-threads-new').count()) === 1);
-await page.locator('.ai-threads-new').click();
-await page.locator('.ai-composer').waitFor();
-await page.locator('.ai-cfg-btn').click();
-await page.locator('.ai-config').waitFor();
-await page.locator('.ai-config .ai-ctl').click();
+ok('面板无 ⚙ 独立设置入口(已收进 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0);
+await page.keyboard.press('Escape');
+await page.locator('header .prefs-btn').click();
+await page.locator('.prefs-card').first().waitFor();
+await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().click();
 await page.locator('.ai-menu button', { hasText: 'DeepSeek' }).click();
-const provLabel = (await page.locator('.ai-config .ai-ctl').textContent())?.trim();
-ok('供应商切换', (provLabel ?? '').includes('DeepSeek'), provLabel);
+const provLabel = (await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().textContent())?.trim();
+ok('Preferences 内供应商切换', (provLabel ?? '').includes('DeepSeek'), provLabel);
 await page.locator('.ai-key-field input').fill('sk-test-key');
 ok('密钥输入', true);
-ok('历史配置已记录', (await page.locator('.ai-cfg-hist li').count()) >= 1);
 await page.keyboard.press('Escape');
 
 // ---- 4. 编辑器画布不显示机器人名牌(设计正确:编辑器显示路径不显示实时位姿) ----

@@ -35,8 +35,8 @@ ok('启动演出禁用', await startBtn.isDisabled());
 await page.getByRole('button', { name: '机器' }).click();
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 3) break; await page.waitForTimeout(500); }
-const enableBtn = page.locator('.robot-card').first().locator('button', { hasText: '使能' });
-ok('逐机使能禁用', await enableBtn.isDisabled());
+const enableBtn = page.locator('.robot-card').first().locator('button', { hasText: 'Enable' });
+ok('逐机 Enable 禁用', await enableBtn.isDisabled());
 ok('急停仍可用', await page.locator('.robot-card').first().locator('button.estop-btn').isEnabled());
 
 // ---- 3. 编辑器:部署排练/一键回位禁用 ----
