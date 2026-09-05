@@ -238,9 +238,9 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
               </button>
               <button
                 role="radio"
-                aria-checked={updChannel === 'preview'}
-                className={updChannel === 'preview' ? 'active' : ''}
-                onClick={() => setUpdateChannel('preview')}
+                aria-checked={updChannel === 'beta'}
+                className={updChannel === 'beta' ? 'active' : ''}
+                onClick={() => setUpdateChannel('beta')}
               >
                 {S.updChannelPreview}
               </button>

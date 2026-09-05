@@ -3,7 +3,7 @@
  *
  *  - zh-CN：ui-strings.ts 的 S（单一来源）
  *  - en-US：strings-en.ts 的 EN（手写包）
- *  - zh-TW：OpenCC 从 zh-CN 运行时派生（s2twp 短语级转换）+ 机器人术语表人工校对
+ *  - zh-TW：OpenCC 从 zh-CN 运行时派生（s2t 字形级转换——港台通用繁体,不做台湾特有词汇替换）+ 术语表人工校对
  *  - 默认跟随系统（zh-Hant→繁体,zh*→简体,其余→英文）;手动覆盖存 localStorage
  *    （打包后迁 Tauri store——ADR-0008）;数据与 topic/日志字段不翻译
  *
@@ -31,9 +31,16 @@ const GLOSSARY_ZH_TW: Record<string, string> = {
   演控台: '演控台',
   // 「线上空处」的"线上"指路径线段上,非"online"——繁体改写避免歧义
   线上空处: '路徑上空白處',
+  // ---- 港台通用形（s2t 基底上的两地分歧点统一;键为 s2t 转换后的字形）----
+  // 啓→啟（台湾标准,香港亦通行）
+  啓動: '啟動',
+  // 裏→裡（两地日常均用"裡"）
+  裏: '裡',
 };
 
-const s2tw = OpenCC.Converter({ from: 'cn', to: 'twp' });
+// 港台通用:只做简→繁字形转换（s2t）,不采用 twp 的台湾特有词汇（記憶體/軟體等）——
+// 两地用户都能读;项目术语由下方术语表统一。
+const s2tw = OpenCC.Converter({ from: 'cn', to: 't' });
 
 /** 术语表键先经 s2tw 转换,再在转换结果上替换——保证术语穿越转换保持定稿字形 */
 const GLOSSARY_CONV: Array<[string, string]> = Object.entries(GLOSSARY_ZH_TW).map(

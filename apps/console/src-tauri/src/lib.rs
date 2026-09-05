@@ -132,15 +132,15 @@ extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
 }
 
-// ---- 更新通道（§10.13 扩展:latest 稳定 / preview 抢先体验）----
+// ---- 更新通道（§10.13 扩展:stable 稳定 / beta 抢先——对应 stable/beta 分支构建）----
 // JS 插件的 check() 不支持运行时换端点——通道选择在 Rust 侧按通道构造 endpoints。
 // GH_UPDATER_ENDPOINT_OVERRIDE 环境变量可整体覆盖端点（仅本机私仓链路测试用;发布不设）。
 const ENDPOINT_STABLE: &str = "https://github.com/GH-FRC/ghpaths/releases/latest/download/latest.json";
-const ENDPOINT_PREVIEW: &str = "https://github.com/GH-FRC/ghpaths/releases/download/preview/latest.json";
+const ENDPOINT_BETA: &str = "https://github.com/GH-FRC/ghpaths/releases/download/beta/latest.json";
 
 fn updater_endpoints(channel: &str) -> Result<Vec<tauri::Url>, String> {
     let base = std::env::var("GH_UPDATER_ENDPOINT_OVERRIDE").unwrap_or_else(|_| {
-        if channel == "preview" { ENDPOINT_PREVIEW.to_string() } else { ENDPOINT_STABLE.to_string() }
+        if channel == "beta" { ENDPOINT_BETA.to_string() } else { ENDPOINT_STABLE.to_string() }
     });
     let url = tauri::Url::parse(&base).map_err(|e| format!("updater 端点 URL 无效: {e}"))?;
     Ok(vec![url])

@@ -34,6 +34,7 @@ import { useDryTest } from './dryTest';
 import { useLadder, setLadder, auditLadder, LADDER_SCALE, type LadderLevel } from './useLadder';
 import { LadderCeremony } from './LadderCeremony';
 import { exportDiagnostics, type DiagContext } from './diagnostics';
+import { useUpdateChannel } from './updateChannel';
 import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon, GearIcon, SparkIcon } from './NavIcons';
 // exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
 
@@ -251,6 +252,23 @@ export function App() {
   const [diagOpen, setDiagOpen] = useState(false);
   const [diagNote, setDiagNote] = useState('');
   const [diagMsg, setDiagMsg] = useState<string | null>(null);
+  /** §10.13 通道切换:切即查 → 自动下载 → 完成即安装（退出也生效）;UI 提示可立即重启 */
+  const channel = useUpdateChannel();
+  const channelRef = useRef(channel);
+  channelRef.current = channel;
+  useEffect(() => {
+    if (!isTauriShell()) return;
+    let cancelled = false;
+    void import('./updater').then(async (m) => {
+      const session = await m.checkAndAutoDownload((pct) => {
+        if (!cancelled) { setUpdPct(pct); if (pct === 100) setUpdReady(true); }
+      });
+      if (session && !cancelled) {
+        setUpdSession({ version: session.info.version, installAndRestart: session.installAndRestart });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [channel]);
   const [ladderConfirm, setLadderConfirm] = useState<LadderLevel | null>(null);
 
   const [preflightOpen, setPreflightOpen] = useState(false);
@@ -515,9 +533,9 @@ export function App() {
     } catch { return null; }
   });
 
-  // ChatGPT 式自动更新（§10.13）:启动静默检查 → 自动后台下载 → 角标显示进度
-  // GH_UPDATER_AUTO_INSTALL=1（测试专用,发布不设）:下载完成且 idle 态自动安装重启——
-  // 无障碍权限环境下端到端验证更新链路用
+  // ChatGPT 式自动更新（§10.13,2026-09-03 用户指令扩展）:启动/切通道静默检查 → 自动后台下载
+  // → **下载完成立即静默安装**（替换落盘,退出应用也不丢——下次启动即新版）;角标转"重启更新"
+  // 供用户立即重启。armed/running/held 由 updater 内部安全门保证不重启。
   useEffect(() => {
     void import('./updater').then(async (m) => {
       const session = await m.checkAndAutoDownload((pct) => {
@@ -526,13 +544,6 @@ export function App() {
       });
       if (session) {
         setUpdSession({ version: session.info.version, installAndRestart: session.installAndRestart });
-        try {
-          const core = await import('@tauri-apps/api/core');
-          const flag = await core.invoke<string | null>('env_flag', { name: 'GH_UPDATER_AUTO_INSTALL' });
-          if (flag === '1') { // 测试钩子仅在空载启动场景使用(发布不设此变量)
-            await session.installAndRestart();
-          }
-        } catch { /* env 读取失败不影响常规流程 */ }
       }
     });
   }, []);
