@@ -4,8 +4,8 @@
 // 排障：报"start 被拒绝"多为上一轮探针把机器人开到路径中途——重启 npm run sim 即复位就位。
 import { createNtLink } from '@ghpaths/nt-link';
 import { LogicalDs } from '@ghpaths/multi-ds';
-import { simTopology, type PoseSample, type RobotHealth } from '@ghpaths/show-protocol';
-import { createDemoShow, poseOnPathAt } from '@ghpaths/field-model';
+import { simTopology, LADDER_SCALE, type PoseSample, type RobotHealth } from '@ghpaths/show-protocol';
+import { createDemoShow, poseOnPathAt, standbyFormation } from '@ghpaths/field-model';
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
@@ -38,7 +38,15 @@ async function waitUntil(pred: () => boolean, timeoutMs: number): Promise<boolea
 
 async function main(): Promise<void> {
   const team = simTopology.teamBase;
-  const demoPath = createDemoShow(simTopology.teams()).paths[0]!;
+  // 就位参考 = 全队待命位（robot.ts 开机归位同源，9 台自适应纵列）；
+  // 路径参考 = robot 实跑的兜底演示（robot.ts demoPath()：单机波浪平移到本机待命位——
+  // 全队版最多 7 机且起点车道在 9 台纵列下与待命位不重合，两处必须同源同平移）。
+  const homePose = standbyFormation(simTopology.teams()).find((s) => s.robot === team)!;
+  const soloPath = createDemoShow([team]).paths[0]!;
+  const demoPath = {
+    ...soloPath,
+    waypoints: soloPath.waypoints.map((w) => ({ ...w, yM: w.yM + (homePose.yM - soloPath.waypoints[0]!.yM) })),
+  };
   const link = createNtLink();
   const conn = await link.connectRobot(team, simTopology.wsUrl(team).replace('ws://', ''));
   console.log(`已连接 ${simTopology.wsUrl(team)}`);
@@ -68,11 +76,11 @@ async function main(): Promise<void> {
     clockState.running = true;
   };
 
-  // 1) 位姿流（idle 也在发布——位姿话题独立于一切门控）；且待命位 = 路径起点（就位检查基础）
+  // 1) 位姿流（idle 也在发布——位姿话题独立于一切门控）；且待命位 = 开机归位（就位检查基础）
   await sleep(1200);
   const atStart =
     poses.length > 0 &&
-    Math.hypot(poses[poses.length - 1]!.xM - demoPath.waypoints[0]!.xM, poses[poses.length - 1]!.yM - demoPath.waypoints[0]!.yM) < 0.05;
+    Math.hypot(poses[poses.length - 1]!.xM - homePose.xM, poses[poses.length - 1]!.yM - homePose.yM) < 0.05;
   console.log(`1) 位姿流：${poses.length} 样本/1.2s（≥15），就位于路径起点=${atStart}${poses.length >= 15 && atStart ? ' ✓' : ' ✗'}`);
   if (poses.length < 15 || !atStart) throw new Error('位姿流或就位检查不达标');
 
@@ -94,6 +102,8 @@ async function main(): Promise<void> {
     throw new Error('DS 建链失败——sim 是否以 --free-run 运行？（free-run 请去掉该参数再测）');
   }
   ds.enableAutonomous();
+  // §10.21 首使能阶梯：armed/running 态禁止升降档——须在 arm 前置满档（探针=全速基准回归；解锁仪式属 UI 层职责）
+  conn.publishLadder(LADDER_SCALE.P3);
   conn.sendCommand({ kind: 'arm', showId: 'demo-wave', segmentId: 0 });
   conn.sendCommand({ kind: 'start', showId: 'demo-wave', tStartShowUs: 0 });
   runClock();
@@ -106,7 +116,7 @@ async function main(): Promise<void> {
   const last = poses[poses.length - 1]!;
   const onPath = poseOnPathAt(demoPath, last.tShowUs);
   const trackErr = onPath ? Math.hypot(last.xM - onPath.x, last.yM - onPath.y) : 99;
-  console.log(`2) 开演：running=${running}，1.5s 位移 ${moved.toFixed(3)}m，路径跟踪误差 ${trackErr.toFixed(3)}m${running && moved > 0.1 && trackErr < 0.2 ? ' ✓' : ' ✗'}`);
+  console.log(`2) 开演：running=${running}，1.5s 位移 ${moved.toFixed(3)}m，路径跟踪误差 ${trackErr.toFixed(3)}m，fault="${holder.h?.fault ?? ''}"${running && moved > 0.1 && trackErr < 0.2 ? ' ✓' : ' ✗'}`);
   if (!running || moved <= 0.1 || trackErr >= 0.2) throw new Error('开演后未沿路径运动');
 
   // 3) 时钟暂停（running=false，DS 保持使能）→ 就地保持

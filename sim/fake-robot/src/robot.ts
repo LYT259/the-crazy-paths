@@ -171,10 +171,16 @@ export class FakeRobot {
     }
   }
 
-  /** 内置演示演出的本机路径：按全队拓扑生成再取本机（与 console 预览同源同结果） */
+  /** 内置演示演出的本机路径（arm 未带路径时的兜底） */
   private demoPath(): RobotShowPath {
-    // arm 未带路径时的兜底:单机波浪(全队版最多 7 机,9 台拓扑下会抛错)
-    return createDemoShow([this.opts.team]).paths[0]!;
+    // 单机波浪（全队版最多 7 机，9 台拓扑下会抛错）。
+    // 起点平移到本机待命位：start 守卫要求距路径起点 ≤0.15m，而 9 台纵列间距（0.85m）
+    // 与任何固定车道 y 都不重合——兜底必须从机器人实际所站的位置起跑，否则 start 永远被拒。
+    const base = createDemoShow([this.opts.team]).paths[0]!;
+    const home = standbyFormation(simTopology.teams()).find((s) => s.robot === this.opts.team)!;
+    const dy = home.yM - base.waypoints[0]!.yM;
+    if (Math.abs(dy) < 1e-9) return base;
+    return { ...base, waypoints: base.waypoints.map((w) => ({ ...w, yM: w.yM + dy })) };
   }
 
   private tick(): void {
