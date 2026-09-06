@@ -45,13 +45,15 @@
 }
 
 [data-theme='light'] {
+  color-scheme: light;
+  /* Apple 浅色精修:底与面板分层(Xcode 浅色一族)、边框暖灰、悬浮层级 */
   --bg: #f5f5f7;
-  --bg-deep: #e8e8ed;
+  --bg-deep: #ececf1;
   --bg-panel: #ffffff;
   --bg-elev: #ffffff;
-  --bg-hover: #e3e3e8;
+  --bg-hover: #e8e8ed;
   --border: #d2d2d7;
-  --border-strong: #b8b8bd;
+  --border-strong: #b0b0b6;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --accent-contrast: #ffffff;
   --accent-border: rgba(0, 102, 204, 0.35);
@@ -79,9 +81,9 @@
   --c5: #1059b8;
   --c6: #6b3fc4;
   --c5-soft: rgba(16, 89, 184, 0.18);
-  --grid-minor: #e4e4e9;
-  --grid-major: #cfcfd6;
-  --seg-track: #e8e8ed;
+  --grid-minor: #dcdce2;
+  --grid-major: #b8b8c0;
+  --seg-track: #e2e2e8;
   --seg-on: #ffffff;
   --accent-press: #0055b8;
 }
@@ -2298,7 +2300,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 }
 
 .grid-label {
-  fill: var(--text-faint);
+  fill: var(--text-dim);
   font-size: 0.22;
 }
 
@@ -2436,6 +2438,11 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
   color: var(--text);
   font-weight: 600;
   box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.18), 0 0 0 0.5px var(--border-strong);
+}
+
+/* 浅色下白胶囊易融背景——阴影加深一档并补 0.5px 边线(Apple light segmented 实态) */
+[data-theme='light'] .seg button.on {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 }
 
 /* 徽章去胶囊化:色点 + 纯文本 */
@@ -2585,3 +2592,36 @@ header .badge {
   color: var(--text-dim);
   padding: 3px 8px;
 }
+
+/* ===== Apple 浅色精修(2026-09-06 全视图审计)===== */
+[data-theme='light'] .hint,
+[data-theme='light'] .prefs-hint {
+  color: #58585d; /* 比浅色 text-dim 深一档——审计发现提示文字发灰难读 */
+}
+
+/* 浅色画布尺寸标注:底色上的灰字加深(审计:接近隐形) */
+[data-theme='light'] .grid-label {
+  fill: #58585d;
+}
+
+/* 浅色浮层:白面板+更柔的大阴影(Apple sheet 质感) */
+[data-theme='light'] .prefs-card {
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme='light'] .ai-menu {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+
+/* 浅色选中导航/工具按钮:蓝填充上的白图标保持;未选中图标略加深 */
+[data-theme='light'] .rail-btn {
+  color: #58585d;
+}
+
+/* 浅色时间线泳道文字/刻度(继承 text-dim 已可,保险加深一档) */
+[data-theme='light'] .timeline-label {
+  fill: #58585d;
+}
+
+/* ===== 深色精修(2026-09-06 全视图审计)===== */
+/* 深色画布标注/时间线标签:加深一档(审计:偏淡)——与浅色统一走 text-dim */
