@@ -41,15 +41,25 @@ brew upgrade --cask ghpaths   # upgrade
 ## In-app update (day-to-day upgrades after installing, no re-approval)
 
 The app checks silently at startup; or Settings (⌘,) → App update → Check for Updates.
-When a new version is found → download and install (signature-verified, auto-restarts when done). Offline check failures never block usage.
+When a new version is found → download and install (signature-verified, auto-restarts when done).
+Offline check failures never block usage. **Update channels** (Settings → App update):
+**Stable** = official releases (default); **Beta** = rolling builds from the `beta` branch —
+switching checks, downloads and installs immediately (restart is blocked while a show is
+armed/running; the install still lands on disk and applies on next launch).
 
 ## Release procedure (maintainer)
 
 ```bash
-npm run release -- <version>    # build + sign + generate latest.json/SHA256SUMS → dist/release/
+npm run release -- <version>          # stable: build + sign + latest.json/SHA256SUMS → dist/release/
+npm run release -- <version> beta     # beta: evergreen asset names, latest.json url → /releases/download/beta/
 ```
 
-Then: tag `v<version>` → create the Release → upload everything in dist/release/ (`latest.json` under its **fixed name**) → paste this guide.
+Stable: tag `v<version>` → create the Release → upload everything in dist/release/
+(`latest.json` under its **fixed name** — the "latest" endpoint resolves it automatically) → paste this guide.
+Beta: evergreen tag `beta` on the beta-branch head, mark as **prerelease**, upload the four
+artifacts with `--clobber` on every rolling build. Version must be **greater than the current
+stable AND the previous beta build** (semver: `0.2.1-pre.2 > 0.2.1-pre > 0.2.0` — pre-release
+suffixes sort *below* their release).
 
 - Signing: update packages use `.tauri/ghpaths-updater.key` (**the private key never enters the repo**; the public key is in tauri.conf);
 - Checklist: `npm run regression` all green before releasing; re-check season field-asset terms before a public release (ADR-0008).
