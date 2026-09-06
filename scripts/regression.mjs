@@ -52,7 +52,7 @@ run('typecheck（全仓）', () => sh('typecheck', 'npm run typecheck', { tail: 
 run('console build', () => sh('build', 'npm run build', { tail: 2 }));
 
 // ---- 3. 单元检查（esbuild bundle + node）----
-const unitChecks = ['i18n-check', 'fieldmap-check', 'glb-check', 'formation-check'];
+const unitChecks = ['i18n-check', 'fieldmap-check', 'glb-check', 'formation-check', 'updatechannel-check'];
 for (const c of unitChecks) {
   run(`单元 ${c}`, () => {
     if (!sh(`${c} bundle`, `npx esbuild scripts/${c}.mjs --bundle --format=esm --platform=node --outfile=scripts/.${c}.bundle.mjs --log-level=error`, { cwd: CONSOLE, tail: 1 })) return false;
