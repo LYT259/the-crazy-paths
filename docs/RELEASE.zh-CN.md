@@ -42,14 +42,22 @@ brew upgrade --cask ghpaths   # 升级
 
 应用启动时自动静默检查;也可 偏好设置（⌘,）→ 应用更新 → 检查更新。
 发现新版本 → 下载并安装（签名校验,完成后自动重启）。离线环境检查失败不影响使用。
+**更新通道**（偏好设置 → 应用更新）:**Stable** = 正式 Release（默认）;**Beta** = `beta`
+分支的滚动构建——切换即检查+下载+安装（演出 armed/running 期间禁止自动重启,安装照常
+落盘、下次启动生效）。
 
 ## 发版操作（维护者）
 
 ```bash
-npm run release -- <版本号>     # 构建+签名+生成 latest.json/SHA256SUMS → dist/release/
+npm run release -- <版本号>          # stable 通道:构建+签名+生成 latest.json/SHA256SUMS → dist/release/
+npm run release -- <版本号> beta     # beta 通道:常青资产名,latest.json 的 url → /releases/download/beta/
 ```
 
-然后:tag `v<版本>` → 建 Release → 上传 dist/release/ 全部文件（`latest.json` 用**固定文件名**上传）→ 贴本文件教程。
+stable:tag `v<版本>` → 建 Release → 上传 dist/release/ 全部文件（`latest.json` 用**固定
+文件名**上传——「latest」端点自动解析）→ 贴本文件教程。
+beta:常青标签 `beta` 打在 beta 分支顶、标记**预发布**,每次滚动构建四资产 `--clobber`
+覆盖上传。版本号须**大于 stable 现行版且大于上一 beta 构建**（semver:
+`0.2.1-pre.2 > 0.2.1-pre > 0.2.0`——pre-release 后缀反而排得更小）。
 
 - 签名:更新包用 `.tauri/ghpaths-updater.key`（**私钥绝不入库**;公钥已入 tauri.conf）;
 - 检查清单:发版前 `npm run regression` 全绿;公开发布前复查当赛季场地素材条款（ADR-0008）。

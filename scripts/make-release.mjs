@@ -1,12 +1,15 @@
 /**
- * make-release —— 发版打包脚本（ADR-0007 v2:免费分发,Releases 三渠道）。
+ * make-release —— 发版打包脚本（ADR-0007 v2:免费分发,Releases 三渠道;§10.13 双通道）。
  *
  * 产物（dist/release/）：
- *  - GHPaths_<ver>_aarch64.dmg + .app.tar.gz（后者 = updater 制品,签名后推 Releases）
- *  - latest.json（updater 端点文件——推到 Releases latest 的固定名下载位）
+ *  - stable: GHPaths_<ver>_universal.dmg + .app.tar.gz（后者 = updater 制品,签名后推 Releases）
+ *  - beta:   常青名 GHPaths_beta_universal.{dmg,app.tar.gz}——随 beta 分支构建滚动,
+ *            上传时 --clobber 覆盖,latest.json 的 url 恒指 /releases/download/beta/
+ *  - latest.json（updater 端点文件——stable 推「最新」固定名下载位;beta 推 beta 标签位）
  *  - SHA256SUMS.txt
  * 前置：TAURI_SIGNING_PRIVATE_KEY 环境变量（或 .tauri/ghpaths-updater.key 的内容）。
- * 运行：npm run release -- 0.1.1（版本号写入 tauri.conf 后构建）
+ * 运行：npm run release -- <版本号> [beta]（版本号写入 tauri.conf 后构建;
+ *       beta 版本号须 > stable 现行版,且 > 上一个 beta 构建——semver pre-release 反而更小）
  */
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,14 +18,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const STU = join(ROOT, 'apps', 'console', 'src-tauri', 'target', 'universal-apple-darwin', 'release'); // 产物在 target/<triple>/release/
 const OUT = join(ROOT, 'dist', 'release');
 
 const version = process.argv[2];
+const channel = process.argv[3] === 'beta' ? 'beta' : 'stable';
 if (!version) {
-  console.error('用法: npm run release -- <版本号>   例: 0.1.1');
+  console.error('用法: npm run release -- <版本号> [beta]   例: 0.1.1 / 0.2.1-pre.2 beta');
   process.exit(1);
 }
+// beta 通道资产名不带版本(常青,clobber 滚动);stable 保持版本名(历史 Release 可追溯)
+const dmgName = channel === 'beta' ? 'GHPaths_beta_universal.dmg' : `GHPaths_${version}_universal.dmg`;
 
 // 1) 版本号写入 tauri.conf（package 与 tauri.conf 的 version 同步）
 const confPath = join(ROOT, 'apps', 'console', 'src-tauri', 'tauri.conf.json');
@@ -47,7 +52,6 @@ execSync(`npx tauri build --target ${TGT} --bundles app`, { cwd: join(ROOT, 'app
 
 // 3) 收集产物
 mkdirSync(OUT, { recursive: true });
-const dmgName = `GHPaths_${version}_universal.dmg`;
 let dmgSrc = join(STU, 'bundle', 'dmg', dmgName);
 if (!existsSync(dmgSrc)) {
   // 兜底:hdiutil UDZO 直接打 dmg(无 AppleScript,无头会话可靠;无拖拽美化,功能等价)
@@ -99,7 +103,7 @@ execSync(
   { cwd: join(ROOT, 'apps', 'console'), stdio: 'inherit', env: signEnv },
 );
 if (!existsSync(sigSrc)) throw new Error('签名文件未生成');
-const tarName = `GHPaths_${version}_universal.app.tar.gz`;
+const tarName = channel === 'beta' ? 'GHPaths_beta_universal.app.tar.gz' : `GHPaths_${version}_universal.app.tar.gz`;
 copyFileSync(tarSrc, join(OUT, tarName));
 const signature = readFileSync(sigSrc, 'utf8').trim();
 
@@ -124,16 +128,27 @@ const latest = {
   platforms: {
     'darwin-universal': {
       signature,
-      url: `https://github.com/GH-FRC/ghpaths/releases/download/v${version}/${tarName}`,
+      // stable 资产在 v<version> Release;beta 资产在常青 beta 标签 Release(clobber 滚动)
+      url: channel === 'beta'
+        ? `https://github.com/GH-FRC/ghpaths/releases/download/beta/${tarName}`
+        : `https://github.com/GH-FRC/ghpaths/releases/download/v${version}/${tarName}`,
     },
   },
 };
 writeFileSync(join(OUT, 'latest.json'), JSON.stringify(latest, null, 2));
 writeFileSync(join(OUT, 'SHA256SUMS.txt'), [[dmgName, sha256(join(OUT, dmgName))], [tarName, sha256(join(OUT, tarName))]].map(([n, h]) => `${h}  ${n}`).join('\n') + '\n');
 
-console.log(`\n发版产物 → dist/release/`);
+console.log(`\n发版产物 → dist/release/（通道: ${channel}）`);
 for (const f of [dmgName, tarName, 'latest.json', 'SHA256SUMS.txt']) console.log(`  - ${f}`);
-console.log(`\n发布步骤（GitHub 恢复后）:`);
-console.log(`  1. tag v${version} 并推 Release,上传 dist/release/ 全部文件`);
-console.log(`  2. latest.json 同时作为 latest 资产固定名上传（updater 端点直达）`);
-console.log(`  3. Releases 页贴 docs/RELEASE.md 三渠道教程`);
+if (channel === 'beta') {
+  console.log(`\n发布步骤（beta 通道,常青 beta 标签随 beta 分支滚动）:`);
+  console.log(`  1. 首次: gh release create beta --target <beta分支顶> --prerelease dist/release/{${dmgName},${tarName},latest.json,SHA256SUMS.txt}`);
+  console.log(`  2. 滚动: 重新打标签后 gh release upload beta dist/release/{${dmgName},${tarName},latest.json,SHA256SUMS.txt} --clobber`);
+  console.log(`     （标签 beta 移到新提交: git push --force origin beta:refs/tags/beta）`);
+  console.log(`  3. 版本号须 > stable 现行版且 > 上一 beta 构建（semver: 0.2.1-pre.2 > 0.2.1-pre > 0.2.0）`);
+} else {
+  console.log(`\n发布步骤（stable 通道）:`);
+  console.log(`  1. tag v${version} 并推 Release,上传 dist/release/ 全部文件`);
+  console.log(`  2. latest.json 同时作为 latest 资产固定名上传（updater 端点直达）`);
+  console.log(`  3. Releases 页贴 docs/RELEASE.md 三渠道教程`);
+}
