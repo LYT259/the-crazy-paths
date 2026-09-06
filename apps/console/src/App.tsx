@@ -252,13 +252,15 @@ export function App() {
   const [diagOpen, setDiagOpen] = useState(false);
   const [diagNote, setDiagNote] = useState('');
   const [diagMsg, setDiagMsg] = useState<string | null>(null);
-  /** §10.13 通道切换:切即查 → 自动下载 → 完成即安装（退出也生效）;UI 提示可立即重启 */
+  /** §10.13 启动/切通道静默检查 → 自动下载 → 完成即安装（退出也生效）;UI 提示可立即重启。
+   *  全应用唯一的自动更新入口（2026-09-06 边界复查:此前启动另有独立 effect,同启双查双装） */
   const channel = useUpdateChannel();
   const channelRef = useRef(channel);
   channelRef.current = channel;
   useEffect(() => {
     if (!isTauriShell()) return;
     let cancelled = false;
+    setUpdPct(null); setUpdReady(false); setUpdSession(null); // 清上一通道的角标残留
     void import('./updater').then(async (m) => {
       const session = await m.checkAndAutoDownload((pct) => {
         if (!cancelled) { setUpdPct(pct); if (pct === 100) setUpdReady(true); }
@@ -533,20 +535,11 @@ export function App() {
     } catch { return null; }
   });
 
-  // ChatGPT 式自动更新（§10.13,2026-09-03 用户指令扩展）:启动/切通道静默检查 → 自动后台下载
-  // → **下载完成立即静默安装**（替换落盘,退出应用也不丢——下次启动即新版）;角标转"重启更新"
-  // 供用户立即重启。armed/running/held 由 updater 内部安全门保证不重启。
+  // 更新安全门(§10.13):armed/running/held 期间安装照常落盘,但 relaunch 被 updater 内部锁拦下
+  // （Preferences 的"下载并安装"与角标"重启更新"共用该锁;启动/切通道检查见上方 channel effect）
   useEffect(() => {
-    void import('./updater').then(async (m) => {
-      const session = await m.checkAndAutoDownload((pct) => {
-        setUpdPct(pct);
-        if (pct === 100) setUpdReady(true);
-      });
-      if (session) {
-        setUpdSession({ version: session.info.version, installAndRestart: session.installAndRestart });
-      }
-    });
-  }, []);
+    void import('./updater').then((m) => m.setUpdaterRestartLock(show.phase !== 'idle'));
+  }, [show.phase]);
 
   // 帮助菜单（文档/反馈）→ 打开公开仓库对应页面（仅壳内;菜单事件才触发;URL 白名单限本仓库）
   useEffect(() => {
@@ -1765,6 +1758,7 @@ export function App() {
       <Preferences
         fieldMap={fieldMap}
         open={prefsOpen}
+        updateBlocked={show.phase !== 'idle'}
         onClose={() => setPrefsOpen(false)}
         onRequestDryTestOff={() => { setPrefsOpen(false); setCeremonyOpen(true); }}
       />

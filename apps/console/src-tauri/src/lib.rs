@@ -342,3 +342,46 @@ pub fn run() {
         }
     });
 }
+
+// ---- 单元测试:更新通道端点构造（2026-09-06 边界复查补）----
+// env 是进程级全局,Rust 测试默认多线程并行——用互斥锁把动 env 的用例串行化。
+#[cfg(test)]
+mod tests {
+    use super::updater_endpoints;
+
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn channel_selects_endpoint() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("GH_UPDATER_ENDPOINT_OVERRIDE");
+        let stable = updater_endpoints("stable").expect("stable 端点").remove(0).to_string();
+        let beta = updater_endpoints("beta").expect("beta 端点").remove(0).to_string();
+        assert_eq!(stable, "https://github.com/GH-FRC/ghpaths/releases/latest/download/latest.json");
+        assert_eq!(beta, "https://github.com/GH-FRC/ghpaths/releases/download/beta/latest.json");
+        // 未知通道字符串（前端类型约束外的值）兜底落 stable,不 panic
+        let unknown = updater_endpoints("garbage").expect("未知通道兜底").remove(0).to_string();
+        assert_eq!(unknown, stable);
+    }
+
+    #[test]
+    fn endpoint_override_wins_for_both_channels() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("GH_UPDATER_ENDPOINT_OVERRIDE", "http://127.0.0.1:8787/latest.json");
+        let a = updater_endpoints("stable").unwrap().remove(0).to_string();
+        let b = updater_endpoints("beta").unwrap().remove(0).to_string();
+        std::env::remove_var("GH_UPDATER_ENDPOINT_OVERRIDE");
+        assert_eq!(a, "http://127.0.0.1:8787/latest.json");
+        assert_eq!(b, a, "override 生效时不分通道（本机链路实测语义）");
+    }
+
+    #[test]
+    fn invalid_override_url_is_rejected_not_panicked() {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for bad in ["not a url", "http://<bad>", ""] {
+            std::env::set_var("GH_UPDATER_ENDPOINT_OVERRIDE", bad);
+            assert!(updater_endpoints("stable").is_err(), "应拒绝无效端点: {bad:?}");
+        }
+        std::env::remove_var("GH_UPDATER_ENDPOINT_OVERRIDE");
+    }
+}

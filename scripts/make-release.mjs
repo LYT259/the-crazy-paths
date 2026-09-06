@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const ST = join(ROOT, 'apps', 'console', 'src-tauri', 'target', 'release');
+const STU = join(ROOT, 'apps', 'console', 'src-tauri', 'target', 'universal-apple-darwin', 'release'); // 产物在 target/<triple>/release/
 const OUT = join(ROOT, 'dist', 'release');
 
 const version = process.argv[2];
@@ -53,12 +53,32 @@ if (!existsSync(dmgSrc)) {
   // 兜底:hdiutil UDZO 直接打 dmg(无 AppleScript,无头会话可靠;无拖拽美化,功能等价)
   console.log('dmg 未产出——hdiutil 兜底生成');
   mkdirSync(dirname(dmgSrc), { recursive: true }); // --bundles app 时 bundle/dmg/ 目录不存在,hdiutil 需先建
+  // 2026-09-06 复查修复:兜底源必须是本次 universal 构建产物。此前指向 target/release
+  // （宿主架构历史构建）,打出来的"universal" dmg 实为过期单架构旧版——Intel Mac 直接不可运行。
+  const dmgAppSrc = join(STU, 'bundle', 'macos', 'GHPaths.app');
+  if (!existsSync(dmgAppSrc)) throw new Error(`未找到 universal 构建产物 ${dmgAppSrc}`);
   execSync(
-    `hdiutil create -volname GHPaths -srcfolder ${JSON.stringify(join(ST, 'bundle', 'macos', 'GHPaths.app'))} -ov -format UDZO ${JSON.stringify(dmgSrc)}`,
+    `hdiutil create -volname GHPaths -srcfolder ${JSON.stringify(dmgAppSrc)} -ov -format UDZO ${JSON.stringify(dmgSrc)}`,
     { stdio: 'inherit' },
   );
 }
 copyFileSync(dmgSrc, join(OUT, dmgName));
+
+// dmg 内容校验（2026-09-06 补:tar.gz 一直有 lipo 断言,dmg 此前裸奔——装进 dmg 的
+// 同样必须版本一致 + 双架构,防"文件名 universal、内容过期宿主构建"再次溜出去）
+console.log('校验 dmg 内容（版本 + 双架构）…');
+execSync(`hdiutil attach -nobrowse -readonly -quiet ${JSON.stringify(join(OUT, dmgName))}`);
+try {
+  const dmgApp = '/Volumes/GHPaths/GHPaths.app';
+  const dmgVer = execSync(`defaults read ${dmgApp}/Contents/Info.plist CFBundleShortVersionString`).toString().trim();
+  const dmgArchs = execSync(`lipo -archs ${dmgApp}/Contents/MacOS/ghpaths-console`).toString().trim();
+  if (dmgVer !== version || !dmgArchs.includes('x86_64') || !dmgArchs.includes('arm64')) {
+    throw new Error(`dmg 内容与产物不符: version=${dmgVer}(期望 ${version}) archs=${dmgArchs}`);
+  }
+  console.log(`dmg 内容确认: ${dmgVer} ${dmgArchs}`);
+} finally {
+  execSync('hdiutil detach -quiet /Volumes/GHPaths');
+}
 
 // updater 制品:自产（Tauri 的 createUpdaterArtifacts 在本机未产出——直接对 .app
 // 打 tar.gz 并用 tauri signer 签名,即 updater 制品的定义）
@@ -85,12 +105,16 @@ const signature = readFileSync(sigSrc, 'utf8').trim();
 
 // 4) latest.json（端点文件;url 指向 Releases 固定下载名——版本无关,更新只改 json）
 const sha256 = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-// notes 取 CHANGELOG.md 最新版本节（## <version> 到下一个 ## 之间）——发版说明与仓库 CHANGELOG 同源
+// notes 取 CHANGELOG.md 最新版本节（## <version> 到下一个 ## 之间）——发版说明与仓库 CHANGELOG 同源。
+// 2026-09-06 复查修复:①\Z 在 JS 正则是字面量 Z 而非结尾锚——最末版本节取不到（静默兜底标题）、
+// 节内出现大写 Z 会被截断,改用真结尾锚 $(?![\s\S]);②版本号加正则转义 + 边界断言,
+// 防发 0.2.1 时误取排在前面的 0.2.1-pre 节。
 const changelogPath = join(ROOT, 'CHANGELOG.md');
 let notes = `GHPaths ${version}`;
 if (existsSync(changelogPath)) {
   const cl = readFileSync(changelogPath, 'utf8');
-  const m = cl.match(new RegExp(`^## ${version}[^\n]*\n([\\s\\S]*?)(?=^## |\\Z)`, 'm'));
+  const esc = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = cl.match(new RegExp(`^## ${esc}(?![\\w.+-])[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm'));
   if (m) notes = `${version} 更新:\n` + m[1].split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
 }
 const latest = {
@@ -100,7 +124,7 @@ const latest = {
   platforms: {
     'darwin-universal': {
       signature,
-      url: `https://github.com/GH-FRC/GHPaths/releases/download/v${version}/${tarName}`,
+      url: `https://github.com/GH-FRC/ghpaths/releases/download/v${version}/${tarName}`,
     },
   },
 };

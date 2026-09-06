@@ -42,13 +42,15 @@ function readFieldPref(): FieldPref {
   }
 }
 
-export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTestOff }: {
+export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTestOff, updateBlocked }: {
   fieldMap: FieldMapApi;
   /** §10.21:关闭干测试锁改走解除仪式（双确认+条件清单）;不传则直接关（兼容旧调用） */
   onRequestDryTestOff?: () => void;
   /** 受控模式（§1b:标题点击驱动,自带 ⚙ 按钮不渲染）;缺省 = 自带按钮的自包含模式 */
   open?: boolean;
   onClose?: () => void;
+  /** §10.13 更新安全门:演出进行中（非 idle）禁用手动"下载并安装"——安装后自动重启会打断演出 */
+  updateBlocked?: boolean;
 }): JSX.Element {
   const { pref, setPref, S } = useI18n();
   const [open, setOpen] = useState(false);
@@ -260,7 +262,9 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
             {updState === 'found' && updInfo && (
               <>
                 <span className="prefs-hint stat-ok">{S.updFound(updInfo.version)}</span>
-                <button onClick={() => void doInstall()}>{S.updInstall}</button>
+                <button onClick={() => void doInstall()} disabled={updateBlocked} title={updateBlocked ? S.updBadgeBlocked : undefined}>
+                  {S.updInstall}
+                </button>
               </>
             )}
             {updState === 'installing' && <span className="prefs-hint">{S.updInstalling(updPct)}</span>}
