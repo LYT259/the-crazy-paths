@@ -1,7 +1,7 @@
 import { toChoreoTraj, toPathPlannerPath, toGhostAuto } from './pathExport';
 import { AiPanel } from './AiPanel';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_FOOTPRINT } from '@ghpaths/field-model';
+import { DEFAULT_FOOTPRINT, upgradeToFourElements, validateFourElements, emptyAudioTrack, emptyVideoTrack, defaultPerimeterPaths } from '@ghpaths/field-model';
 import { simTopology, type MultiDsRobotStatus } from '@ghpaths/show-protocol';
 import { useRobots, type RobotState } from './useRobots';
 import { useMultiDs } from './useMultiDs';
@@ -250,6 +250,10 @@ export function App() {
   const [ceremonyOpen, setCeremonyOpen] = useState(false);
   /** §10.22 诊断包:导出弹窗(现象速记)与结果反馈 */
   const [diagOpen, setDiagOpen] = useState(false);
+  /** §10.24 四要素:音视频槽位(用户可经导出补)与加载缺项警告;巡边随场地/机队重算 */
+  const [fourIssues, setFourIssues] = useState<string[]>([]);
+  const [audioRef, setAudioRef] = useState('');
+  const [videoRef, setVideoRef] = useState('');
   const [diagNote, setDiagNote] = useState('');
   const [diagMsg, setDiagMsg] = useState<string | null>(null);
   /** §10.13 启动/切通道静默检查 → 自动下载 → 完成即安装（退出也生效）;UI 提示可立即重启。
@@ -368,6 +372,15 @@ export function App() {
   };
   const activeShow = editor.show;
   const editorPaths = useMemo(() => new Map(editor.show.paths.map((p) => [p.robot, p])), [editor.show]);
+
+  /** §10.24 四要素校验:机队/场地/编排变化即重算(音频视频槽位为用户引用) */
+  useEffect(() => {
+    const file = upgradeToFourElements(activeShow, activeRobots, fieldMap.map.sizeM, {
+      audio: { ...emptyAudioTrack(), ref: audioRef || null },
+      video: { ...emptyVideoTrack(), ref: videoRef || null },
+    });
+    setFourIssues(validateFourElements(file, activeRobots));
+  }, [activeShow, activeRobots, fieldMap.map, audioRef, videoRef]);
 
   // §10.21 阶梯广播：变更即发 + 1Hz 重播（迟到连入的机器人也能拿到当前档）;启动记 boot 审计
   useEffect(() => {
@@ -1023,6 +1036,7 @@ export function App() {
             diskFreeGb: diskFreeGb ?? undefined,
             robotsAtStart: atStartCount,
             ladderLevel: ladder,
+            fourElementIssues: fourIssues,
           })}
         />
       )}
@@ -1413,9 +1427,13 @@ export function App() {
               onClick={() => {
                 const bundle = {
                   type: 'ghpaths-show-bundle',
-                  v: 1,
+                  v: 2,
                   show: JSON.parse(editor.exportJson()),
                   field: fieldMap.map,
+                  // §10.24 四要素:音视频槽位 + 验证巡线(默认贴边生成;旧版本读此文件忽略未知键)
+                  audio: { ...emptyAudioTrack(), ref: audioRef || null },
+                  video: { ...emptyVideoTrack(), ref: videoRef || null },
+                  perimeter: defaultPerimeterPaths(activeRobots, fieldMap.map.sizeM),
                 };
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
@@ -1441,6 +1459,27 @@ export function App() {
               </button>
             </span>
             <button onClick={() => editor.loadDemo()}>{S.edResetDemo}</button>
+            <span className="vsep" />
+            {/* §10.24 四要素槽位:音视频引用(Phase 4 实装播放;现在先入文件) */}
+            <input
+              className="ed-av-ref"
+              value={audioRef}
+              onChange={(e) => setAudioRef(e.target.value)}
+              placeholder={S.edAudioRef}
+              title={S.edAudioRef}
+            />
+            <input
+              className="ed-av-ref"
+              value={videoRef}
+              onChange={(e) => setVideoRef(e.target.value)}
+              placeholder={S.edVideoRef}
+              title={S.edVideoRef}
+            />
+            {fourIssues.length > 0 && (
+              <span className="editor-msg stat-bad" title={fourIssues.join('; ')}>
+                ⚠ {S.pfFourMissing(fourIssues.length)}
+              </span>
+            )}
             <input
               ref={editorFileRef}
               type="file"
@@ -1460,6 +1499,10 @@ export function App() {
                     } else {
                       setEditorMsg(err ?? S.edBundleLoaded);
                     }
+                    // §10.24:读四要素槽位(音视频引用),缺项警告即时可见
+                    const b = v as { audio?: { ref?: string }; video?: { ref?: string } };
+                    setAudioRef(typeof b.audio?.ref === 'string' ? b.audio.ref : '');
+                    setVideoRef(typeof b.video?.ref === 'string' ? b.video.ref : '');
                     e.target.value = '';
                     return;
                   }

@@ -737,3 +737,6 @@ export function defaultRobotProfile(robot: number): RobotProfile {
     modelUrl: null,
   };
 }
+
+// §10.24 演出工程文件四要素（实现在 showFile.ts,经此统一出口）
+export * from './showFile.ts';

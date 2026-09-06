@@ -35,8 +35,10 @@ export function buildPreflight(opts: {
   robotsAtStart?: number;
   /** §10.21 首使能安全阶梯当前档 */
   ladderLevel?: string;
+  /** §10.24 四要素缺项清单(非空 = 门禁 fail——全部通过才允许开演) */
+  fourElementIssues?: string[];
 }): PfCheck[] {
-  const { S, multiDsConnected, robots, dsMap, fieldName, show, violations, recording, pendingLines, exported, diskFreeGb, robotsAtStart, ladderLevel } = opts;
+  const { S, multiDsConnected, robots, dsMap, fieldName, show, violations, recording, pendingLines, exported, diskFreeGb, robotsAtStart, ladderLevel, fourElementIssues } = opts;
   const checks: PfCheck[] = [];
 
   checks.push({
@@ -48,6 +50,14 @@ export function buildPreflight(opts: {
   checks.push({
     state: 'ok',
     label: S.pfLadder(ladderLevel ?? 'P1'),
+  });
+
+  // §10.24 四要素门禁:缺项 = fail(内容必备——每机路线/音频/视频/验证路线)
+  const issues = fourElementIssues ?? [];
+  checks.push({
+    state: issues.length === 0 ? 'ok' : 'fail',
+    label: issues.length === 0 ? S.pfFourOk : S.pfFourMissing(issues.length),
+    detail: issues.length > 0 ? issues.join('; ') : undefined,
   });
 
   const live = robots.filter((r) => r.live).length;

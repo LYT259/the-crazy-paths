@@ -2574,3 +2574,14 @@ header .badge {
   padding: 8px 10px;
   resize: vertical;
 }
+
+/* §10.24 四要素槽位:音视频引用输入(编辑器工具条) */
+.ed-av-ref {
+  width: 150px;
+  font-size: 11.5px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  padding: 3px 8px;
+}
