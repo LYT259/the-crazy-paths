@@ -1403,7 +1403,7 @@ li.pf-warn { background: var(--warn-soft); }
 
 .editor-corridor-btn-text {
   fill: var(--text-dim);
-  font-size: 0.22px;
+  font-size: 11px;
 }
 
 .editor-corridor-btn.on + .editor-corridor-btn-text,
@@ -2301,12 +2301,12 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 .grid-label {
   fill: var(--text-dim);
-  font-size: 0.22;
+  font-size: 11px; /* 绝对像素——SVG 用户单位在不同渲染器(WKWebView vs Chromium)下尺寸不一致 */
 }
 
 .grid-note {
   fill: var(--text-faint);
-  font-size: 0.24;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -2625,3 +2625,40 @@ header .badge {
 
 /* ===== 深色精修(2026-09-06 全视图审计)===== */
 /* 深色画布标注/时间线标签:加深一档(审计:偏淡)——与浅色统一走 text-dim */
+
+/* §菜单连接:File→Connect 面板 */
+.mc-robot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+  min-width: 240px;
+}
+
+.mc-robot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.mc-robot-row:hover { background: var(--bg-hover); }
+
+.mc-robot-name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.mc-robot-state {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mc-robot-hw {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}

@@ -106,7 +106,7 @@ ok(`播放中时间推进（${t1?.slice(0, 8)} → ${t2?.slice(0, 8)}）`, t1 !=
 await page.getByRole('button', { name: '暂停回放' }).click().catch(() => {});
 await page.waitForTimeout(200);
 const cur0 = Number(await page.locator('input[type="range"]').inputValue());
-await page.getByRole('button', { name: '⏩' }).click();
+await page.getByRole('button', { name: '⏭' }).click();
 const cur1 = Number(await page.locator('input[type="range"]').inputValue());
 ok(`步进 +100ms（${cur0} → ${cur1}）`, cur1 === cur0 + 100);
 await page.keyboard.press('ArrowLeft');

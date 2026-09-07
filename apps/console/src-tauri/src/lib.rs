@@ -247,6 +247,18 @@ pub fn run() {
                 "check-update" => {
                     let _ = tauri::Emitter::emit(app, "menu:check-update", ());
                 }
+                // 偏好设置(应用菜单,与检查更新同组)
+                "preferences" => {
+                    let _ = tauri::Emitter::emit(app, "menu:preferences", ());
+                }
+                // 文件菜单:全部通知前端执行(导入导出/连接机器)
+                "file-new" | "file-open" | "file-save-bundle"
+                | "file-import-json" | "file-export-json" | "file-export-choreo"
+                | "file-export-pp" | "file-export-ghost"
+                | "file-import-replay" | "file-import-field"
+                | "file-connect" | "file-disconnect" => {
+                    let _ = tauri::Emitter::emit(app, "menu:file", event.id().as_ref());
+                }
                 // 帮助菜单 → 前端 window.open（公开仓库 README / Issues）
                 "help-docs" => {
                     let _ = tauri::Emitter::emit(
@@ -273,10 +285,13 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            // macOS 原生菜单（2026-08-29 用户指令:接好「检查更新」菜单项）。
-            // App 菜单:关于/检查更新…/服务/隐藏/退出;编辑菜单补齐 ⌘Z/⌘C/⌘V(无则输入框无系统快捷键);窗口菜单。
+            // macOS 原生菜单（2026-09-06 用户指令:导入导出/偏好设置/连接机器全部收进原生菜单栏）。
+            // App 菜单:关于/检查更新…/偏好设置…/服务/隐藏/退出;
+            // 文件菜单:新建/打开工程/存配置包/导入导出路径/导入回放/导入场地/连接机器;
+            // 编辑菜单:系统剪贴板;窗口菜单;帮助菜单。
             use tauri::menu::{AboutMetadata, MenuBuilder, MenuItem, SubmenuBuilder};
             let check_update = MenuItem::with_id(app, "check-update", "检查更新…", true, None::<&str>)?;
+            let preferences = MenuItem::with_id(app, "preferences", "偏好设置…", true, Some("CmdOrCtrl+,"))?;
             let app_menu = SubmenuBuilder::new(app, "GHPaths")
                 .about(Some(AboutMetadata {
                     version: Some(app.package_info().version.to_string()),
@@ -284,6 +299,7 @@ pub fn run() {
                     ..Default::default()
                 }))
                 .item(&check_update)
+                .item(&preferences)
                 .separator()
                 .services()
                 .separator()
@@ -292,6 +308,36 @@ pub fn run() {
                 .show_all()
                 .separator()
                 .quit()
+                .build()?;
+            let file_new = MenuItem::with_id(app, "file-new", "新建工程", true, Some("CmdOrCtrl+N"))?;
+            let file_open = MenuItem::with_id(app, "file-open", "打开工程…", true, Some("CmdOrCtrl+O"))?;
+            let file_save_bundle = MenuItem::with_id(app, "file-save-bundle", "存配置包", true, Some("CmdOrCtrl+S"))?;
+            let file_import_json = MenuItem::with_id(app, "file-import-json", "导入路径 JSON…", true, None::<&str>)?;
+            let file_export_json = MenuItem::with_id(app, "file-export-json", "导出路径 JSON", true, None::<&str>)?;
+            let file_export_choreo = MenuItem::with_id(app, "file-export-choreo", "导出 Choreo (.traj)", true, None::<&str>)?;
+            let file_export_pp = MenuItem::with_id(app, "file-export-pp", "导出 PathPlanner (.path)", true, None::<&str>)?;
+            let file_export_ghost = MenuItem::with_id(app, "file-export-ghost", "导出 GhostAuto", true, None::<&str>)?;
+            let file_import_replay = MenuItem::with_id(app, "file-import-replay", "导入回放文件…", true, None::<&str>)?;
+            let file_import_field = MenuItem::with_id(app, "file-import-field", "导入场地…", true, None::<&str>)?;
+            let file_connect = MenuItem::with_id(app, "file-connect", "连接机器…", true, Some("CmdOrCtrl+K"))?;
+            let file_disconnect = MenuItem::with_id(app, "file-disconnect", "断开全部机器", true, None::<&str>)?;
+            let file_menu = SubmenuBuilder::new(app, "文件")
+                .item(&file_new)
+                .item(&file_open)
+                .separator()
+                .item(&file_save_bundle)
+                .separator()
+                .item(&file_import_json)
+                .item(&file_export_json)
+                .item(&file_export_choreo)
+                .item(&file_export_pp)
+                .item(&file_export_ghost)
+                .separator()
+                .item(&file_import_replay)
+                .item(&file_import_field)
+                .separator()
+                .item(&file_connect)
+                .item(&file_disconnect)
                 .build()?;
             let edit_menu = SubmenuBuilder::new(app, "编辑")
                 .undo()
@@ -314,7 +360,7 @@ pub fn run() {
                 .item(&help_issues)
                 .build()?;
             let menu = MenuBuilder::new(app)
-                .items(&[&app_menu, &edit_menu, &window_menu, &help_menu])
+                .items(&[&app_menu, &file_menu, &edit_menu, &window_menu, &help_menu])
                 .build()?;
             app.set_menu(menu)?;
             Ok(())

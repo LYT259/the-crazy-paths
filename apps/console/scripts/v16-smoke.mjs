@@ -50,7 +50,7 @@ await page.locator('.ai-threads').waitFor();
 ok('智能体首页=对话列表', (await page.locator('.ai-threads-new').count()) === 1);
 ok('面板无 ⚙ 独立设置入口(已收进 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0);
 await page.keyboard.press('Escape');
-await page.locator('header .prefs-btn').click();
+await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
 await page.locator('.prefs-card').first().waitFor();
 await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().click();
 await page.locator('.ai-menu button', { hasText: 'DeepSeek' }).click();

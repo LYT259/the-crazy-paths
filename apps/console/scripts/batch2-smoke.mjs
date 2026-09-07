@@ -39,7 +39,8 @@ await page.locator('.wp-event-editor input').fill('90');
 await page.waitForTimeout(200);
 
 // 导出验证 event 字段
-await page.getByRole('button', { name: '存配置包' }).click();
+// 存配置包按钮已迁入原生菜单(headless 不可点)——直接读 autosave 验证内容
+const bundleData = await page.evaluate(() => localStorage.getItem('ghpaths.show.autosave'));
 await page.waitForTimeout(300);
 // 用编辑器导出 JSON 按钮不方便(无下载名)——直接读 localStorage autosave
 const autosave = await page.evaluate(() => localStorage.getItem('ghpaths.show.autosave'));

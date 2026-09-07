@@ -25,7 +25,7 @@ await page.locator('.rail').waitFor();
 ok('干测试锁开启徽章在位', (await page.locator('header .badge.dry-badge').count()) === 1);
 
 // ---- 1. 解锁仪式 ----
-await page.locator('header .prefs-btn').click();
+await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
 await page.locator('.prefs-card').first().waitFor();
 await page.getByRole('radio', { name: '关闭' }).click();
 await page.locator('.ladder-ceremony').waitFor();

@@ -98,7 +98,7 @@ await page.getByRole('button', { name: '2D' }).click(); // 默认 3D(§3a),场�
 const openDlg = async () => {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
-  await page.locator('.prefs-btn').click();
+  await page.keyboard.press('Meta+,');
   await page.locator('.prefs-card').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: '场地管理…' }).click();
   await page.locator('.field-card').waitFor({ state: 'visible' });

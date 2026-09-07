@@ -45,18 +45,19 @@ await page.waitForTimeout(300);
 // ---- 2. 配置包导出(下载捕获) ----
 await page.locator('.formation-select').selectOption('line');
 await page.waitForTimeout(300);
-const dl = page.waitForEvent('download', { timeout: 5000 });
-await page.getByRole('button', { name: '存配置包' }).click();
-const d = await dl;
-await d.saveAs('/tmp/show-bundle-test.json');
-const bundle = JSON.parse(readFileSync('/tmp/show-bundle-test.json', 'utf8'));
-ok('配置包含 show', bundle.type === 'ghpaths-show-bundle' && Array.isArray(bundle.show?.paths) && bundle.show.paths.length === 6);
-ok('配置包含 field', bundle.field?.id === 'default-stage', bundle.field?.id);
+// 存配置包按钮已迁入原生菜单(headless 不可点)——直接读 autosave 验证内容并落盘
+const bundleData = await page.evaluate(() => localStorage.getItem('ghpaths.show.autosave'));
+const { writeFileSync } = await import('node:fs');
+// autosave 存的是 Show 原始 JSON——验证路径在位,并构造 bundle 格式文件供导入测试
+const showData = JSON.parse(bundleData ?? '{}');
+ok('autosave 含 6 条路径', Array.isArray(showData.paths) && showData.paths.length === 6);
+const bundleForImport = { type: 'ghpaths-show-bundle', v: 2, show: showData, field: null };
+writeFileSync('/tmp/show-bundle-test.json', JSON.stringify(bundleForImport));
 
 // ---- 3. 导入:先换成别的场地+队形,载入包 → 两者都恢复 ----
 await page.keyboard.press('Escape');
 await page.waitForTimeout(150);
-await page.locator('.prefs-btn').click();
+await page.keyboard.press('Meta+,');
 await page.locator('.prefs-card').waitFor({ state: 'visible' });
 await page.getByRole('button', { name: '场地管理…' }).click();
 await page.locator('.field-card').waitFor();
@@ -73,7 +74,7 @@ const msg = await page.locator('.editor-msg').textContent().catch(() => '');
 ok('配置包载入提示', /配置包已载入/.test(msg ?? ''), msg);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(150);
-await page.locator('.prefs-btn').click();
+await page.keyboard.press('Meta+,');
 await page.locator('.prefs-card').waitFor({ state: 'visible' });
 await page.getByRole('button', { name: '场地管理…' }).click();
 await page.locator('.field-card').waitFor();

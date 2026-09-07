@@ -108,6 +108,10 @@ export const EN: Strings = {
   dryReason: 'Dry-test lock active — enable/start/rehearse/go-home locked (e-stop unaffected; toggle in Settings)',
 
   ladTitle: 'Safety ladder',
+  mcTitle: 'Connect to Robots',
+  mcHint: 'Fleet connection overview — click below for full management',
+  mcManage: 'Open Robot Manager',
+  mcCancel: 'Close',
   dgTitle: 'Export diagnostics bundle',
   dgNoteLabel: 'Quick symptom note (optional, one line for the maintenance session)',
   dgNotePh: 'e.g. robot 02 drifted half a meter left after start in rehearsal 3',

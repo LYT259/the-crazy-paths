@@ -252,6 +252,8 @@ export function App() {
   const [diagOpen, setDiagOpen] = useState(false);
   /** §10.24 四要素:音视频槽位(用户可经导出补)与加载缺项警告;巡边随场地/机队重算 */
   const [fourIssues, setFourIssues] = useState<string[]>([]);
+  /** §菜单连接:File→连接机器 面板 */
+  const [connectOpen, setConnectOpen] = useState(false);
   const [audioRef, setAudioRef] = useState('');
   const [videoRef, setVideoRef] = useState('');
   const [diagNote, setDiagNote] = useState('');
@@ -568,6 +570,88 @@ export function App() {
     return () => un?.();
   }, []);
 
+  // 原生菜单事件(2026-09-06:偏好设置/文件菜单——导入导出全部收进原生菜单栏)
+  useEffect(() => {
+    if (!isTauriShell()) return;
+    let un: (() => void) | null = null;
+    let unPrefs: (() => void) | null = null;
+    void import('@tauri-apps/api/event').then(async (ev) => {
+      unPrefs = await ev.listen('menu:preferences', () => setPrefsOpen(true));
+      un = await ev.listen<string>('menu:file', (e) => handleMenuFile(e.payload));
+    });
+    return () => { un?.(); unPrefs?.(); };
+  }, []);
+
+  // 文件菜单动作分发(编辑器/回放/场地/连接——与原工具条按钮同逻辑)
+  const handleMenuFile = (action: string): void => {
+    switch (action) {
+      case 'file-new':
+        editor.loadDemo();
+        break;
+      case 'file-open':
+        editorFileRef.current?.click();
+        break;
+      case 'file-save-bundle': {
+        const bundle = {
+          type: 'ghpaths-show-bundle',
+          v: 2,
+          show: JSON.parse(editor.exportJson()),
+          field: fieldMap.map,
+          audio: { ...emptyAudioTrack(), ref: audioRef || null },
+          video: { ...emptyVideoTrack(), ref: videoRef || null },
+          perimeter: defaultPerimeterPaths(activeRobots, fieldMap.map.sizeM),
+        };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
+        a.download = `show-bundle-${activeShow.id}.json`;
+        a.click();
+        break;
+      }
+      case 'file-import-json':
+        editorFileRef.current?.click();
+        break;
+      case 'file-export-json': {
+        const j = editor.exportJson();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([j], { type: 'application/json' }));
+        a.download = 'show-paths.json';
+        a.click();
+        break;
+      }
+      case 'file-export-choreo': case 'file-export-pp': case 'file-export-ghost': {
+        const sel = editorPaths.get(editor.selectedRobot);
+        if (!sel) return;
+        const fmt = action === 'file-export-choreo' ? 'choreo' : action === 'file-export-pp' ? 'pathplanner' : 'ghostauto';
+        exportSelectedPath(fmt);
+        break;
+      }
+      case 'file-import-replay':
+        if (show.phase === 'idle') void openReplayFile();
+        break;
+      case 'file-import-field':
+        setPrefsOpen(true); // 场地管理在偏好设置里
+        break;
+      case 'file-connect':
+        setConnectOpen(true);
+        break;
+      case 'file-disconnect':
+        setView('robots');
+        break;
+    }
+  };
+
+  // 导出选中机路径(菜单共用)
+  const exportSelectedPath = (fmt: 'choreo' | 'pathplanner' | 'ghostauto'): void => {
+    const sel = editorPaths.get(editor.selectedRobot);
+    if (!sel) return;
+    const content = fmt === 'choreo' ? toChoreoTraj(sel) : fmt === 'pathplanner' ? toPathPlannerPath(sel) : toGhostAuto(sel);
+    const ext = fmt === 'choreo' ? '.traj' : fmt === 'pathplanner' ? '.path' : '.ghostauto';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+    a.download = `${String(editor.selectedRobot % 100).padStart(2, '0')}${ext}`;
+    a.click();
+  };
+
   // 菜单「检查更新…」（§10.13 补:原生菜单入口）——手动检查给可见反馈;
   // 发现新版本则直接进自动下载流（与启动检查同一会话）
   const [updManual, setUpdManual] = useState<null | 'checking' | 'latest' | 'fail'>(null);
@@ -869,8 +953,8 @@ export function App() {
         {replayActive ? (
           <>
             <button onClick={() => replay.setPlaying(!replay.playing)}>{replay.playing ? S.pauseReplay : S.playReplay}</button>
-            <button title={S.rpStepBack} onClick={() => replay.stepBy(-100)}>⏪</button>
-            <button title={S.rpStepFwd} onClick={() => replay.stepBy(100)}>⏩</button>
+            <button title={S.rpStepBack} onClick={() => replay.stepBy(-100)}>⏮</button>
+            <button title={S.rpStepFwd} onClick={() => replay.stepBy(100)}>⏭</button>
             <span className="replay-speed" role="group" aria-label={S.rpSpeed}>
               {[0.5, 1, 2, 4].map((s) => (
                 <button
@@ -995,10 +1079,6 @@ export function App() {
             <SparkIcon />
           </button>
         )}
-        {/* Preferences 入口（§1b:标题删除后改挂 header 右端;⌘, 仍可用;SVG 齿轮与 agent 面板同源） */}
-        <button className="prefs-btn" title={S.prefTitle} aria-label={S.prefs} onClick={() => setPrefsOpen(true)}>
-          <GearIcon />
-        </button>
       </header>
 
       {/* 规划 vs 实际偏差（§9.2 PP Telemetry 摘要形态:演出中实时最大偏差）——纯净页隐藏 */}
@@ -1312,25 +1392,25 @@ export function App() {
               title={S.edUndoTip}
               onClick={() => editor.undo()}
             >
-              ↩ {S.edUndo}
+             {S.edUndo}
             </button>
             <button
               disabled={!editor.canRedo}
               title={S.edRedoTip}
               onClick={() => editor.redo()}
             >
-              ↪ {S.edRedo}
+              {S.edRedo}
             </button>
             <span className="vsep" />
             {/* 仿真预演（计划书 Phase 3）:本地动画排练——不经 NT/DS/录制 */}
             {preview.playing ? (
-              <button onClick={() => setPreview((p) => ({ ...p, playing: false }))}>⏸ {S.pvPause}</button>
+              <button onClick={() => setPreview((p) => ({ ...p, playing: false }))}>{S.pvPause}</button>
             ) : (
               <button
                 disabled={show.phase !== 'idle'}
                 onClick={() => setPreview((p) => ({ tS: p.tS >= activeShow.durationShowUs / 1e6 - 0.05 ? 0 : p.tS, playing: true }))}
               >
-                ▶ {S.pvPlay}
+                {S.pvPlay}
               </button>
             )}
             <button onClick={() => setPreview({ tS: 0, playing: false })} title={S.pvReset}>⟲</button>
@@ -1345,7 +1425,7 @@ export function App() {
               title={dryTest ? S.dryReason : S.rhDeployTip}
               onClick={startRehearse}
             >
-              🚀 {S.rhDeploy}
+              {S.rhDeploy}
             </button>
             <span className="vsep" />
             {/* 静态障碍（§9.3 舞台布景:点击画布放置/移除,碰撞联动） */}
@@ -1354,7 +1434,7 @@ export function App() {
               title={S.obModeTip}
               onClick={() => setObstacleMode((v) => !v)}
             >
-              ▣ {S.obMode}
+              {S.obMode}
             </button>
             {editor.obstacleViolations.length > 0 && (
               <span className="editor-violation">
@@ -1371,16 +1451,16 @@ export function App() {
                 show.start();
               }}
             >
-              ⌂ {S.goHome}
+              {S.goHome}
             </button>
             {/* 路径平滑（usePathEditor"Phase 3 后续"项）:折角→样条曲线,锚点时刻不动 */}
             <button title={S.edSmoothTip} onClick={() => editor.smoothAll()}>
-              ∿ {S.edSmooth}
+              {S.edSmooth}
             </button>
             <span className="vsep" />
             {/* 场地选择（§1c/§3e:历年真实场地/导入新地图——入口并入编辑器,rail 场地已撤） */}
             <button title={S.fmTitle} onClick={() => setMapDlgOpen(true)}>
-              🗺 {S.rvMap}
+              {S.rvMap}
             </button>
             {/* 队形模板库（计划书 Phase 3）：一键生成整场安全编排,可撤销继续微调 */}
             <label className="formation-dur" title={S.edFormDur}>
@@ -1420,44 +1500,12 @@ export function App() {
               <span className="editor-ok">{S.edNoViolation}</span>
             )}
             <span className="vsep" />
-            <button onClick={() => editorFileRef.current?.click()}>{S.edLoadJson}</button>
+
             {/* 演出配置整包:路径+场地一键存取（§8.7"演出配置文件"）;导入自动换场地 */}
-            <button
-              title={S.edBundleTip}
-              onClick={() => {
-                const bundle = {
-                  type: 'ghpaths-show-bundle',
-                  v: 2,
-                  show: JSON.parse(editor.exportJson()),
-                  field: fieldMap.map,
-                  // §10.24 四要素:音视频槽位 + 验证巡线(默认贴边生成;旧版本读此文件忽略未知键)
-                  audio: { ...emptyAudioTrack(), ref: audioRef || null },
-                  video: { ...emptyVideoTrack(), ref: videoRef || null },
-                  perimeter: defaultPerimeterPaths(activeRobots, fieldMap.map.sizeM),
-                };
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
-                a.download = `show-bundle-${activeShow.id}.json`;
-                a.click();
-              }}
-            >
-              {S.edBundleExport}
-            </button>
-            <button onClick={() => { const j = editor.exportJson(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([j], { type: 'application/json' })); a.download = 'show-paths.json'; a.click(); }}>
-              {S.edExportJson}
-            </button>
+            
+
             {/* 路径格式导出（§10.17:联合演出——客队用自家 Choreo/PPLib 直接执行） */}
-            <span className="pe-group" title={S.peTip}>
-              <button onClick={() => { const sel = editorPaths.get(editor.selectedRobot); if (sel) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toChoreoTraj(sel)], { type: 'application/json' })); a.download = `R${editor.selectedRobot % 100}.traj`; a.click(); } }}>
-                {S.peChoreo}
-              </button>
-              <button onClick={() => { const sel = editorPaths.get(editor.selectedRobot); if (sel) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toPathPlannerPath(sel)], { type: 'application/json' })); a.download = `R${editor.selectedRobot % 100}.path`; a.click(); } }}>
-                {S.pePathPlanner}
-              </button>
-              <button onClick={() => { const sel = editorPaths.get(editor.selectedRobot); if (sel) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toGhostAuto(sel)], { type: 'application/json' })); a.download = `R${editor.selectedRobot % 100}.ghostauto`; a.click(); } }}>
-                {S.peGhostAuto}
-              </button>
-            </span>
+
             <button onClick={() => editor.loadDemo()}>{S.edResetDemo}</button>
             <span className="vsep" />
             {/* §10.24 四要素槽位:音视频引用(Phase 4 实装播放;现在先入文件) */}
@@ -1744,6 +1792,30 @@ export function App() {
         </div>
       )}
       {ceremonyOpen && <LadderCeremony onDone={() => setCeremonyOpen(false)} />}
+      {connectOpen && (
+        <div className="prefs-overlay" onClick={() => setConnectOpen(false)}>
+          <div className="prefs-card" role="dialog" aria-modal="true" aria-label={S.mcTitle} onClick={(e) => e.stopPropagation()}>
+            <h2>{S.mcTitle}</h2>
+            <p className="prefs-hint">{S.mcHint}</p>
+            <div className="mc-robot-list">
+              {robots.map((r, i) => (
+                <div key={r.robot} className="mc-robot-row">
+                  <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={r.live} />
+                  <span className="mc-robot-name">{String(r.robot % 100).padStart(2, '0')}</span>
+                  <span className="mc-robot-state">{r.live ? (r.linked ? 'DS' : 'NT') : '离线'}</span>
+                  {r.hardware && <span className="mc-robot-hw">{r.hardware.rioModel}</span>}
+                </div>
+              ))}
+            </div>
+            <div className="prefs-options">
+              <button className="show-start" onClick={() => { setView('robots'); setConnectOpen(false); }}>
+                {S.mcManage}
+              </button>
+              <button onClick={() => setConnectOpen(false)}>{S.mcCancel}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {diagOpen && (
         <div className="prefs-overlay" onClick={() => setDiagOpen(false)}>
           <div className="prefs-card" role="dialog" aria-modal="true" aria-label={S.dgTitle} onClick={(e) => e.stopPropagation()}>
