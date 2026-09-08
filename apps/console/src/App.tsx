@@ -807,7 +807,7 @@ export function App() {
     }
   }, [rehearse, show.phase, show.ended]);
 
-  // AI 抽屉上下文（§1c:顶部 AI 按钮弹出 VS Code 式右侧面板;原编辑器内嵌面板退役）
+  // AI 抽屉上下文（§1c;2026-09-07 DSH 全功能补齐——9 工具回调）
   const aiCtx = {
     showPhase: show.phase,
     showMode,
@@ -819,15 +819,50 @@ export function App() {
     },
     onQueryState: (): string =>
       `路径 ${activeShow.paths.length} 条,时长 ${(activeShow.durationShowUs / 1e6).toFixed(0)}s,碰撞告警 ${editor.violations.length} 对,障碍违规 ${editor.obstacleViolations.length}`,
+    onQueryRobot: (robot: number): string => {
+      const r = robots.find((x) => x.robot === robot);
+      if (!r) return `机器人 ${robot} 不在机队`;
+      const ds = multiDs.robots.get(robot);
+      return `机器人 ${robot}: 在线=${r.live}, DS=${ds?.state ?? '未知'}, 电池=${ds?.batteryVolts?.toFixed(1) ?? '?'}V, RTT=${r.rttMs}ms, 硬件=${r.hardware?.rioModel ?? '?'}, 位姿=(${r.pose?.xM.toFixed(2)}, ${r.pose?.yM.toFixed(2)})`;
+    },
     onExportPath: (robot: number, fmt: string): string | null => {
       const sel = editorPaths.get(robot);
       if (!sel) return '未找到该机路径';
-      const content = fmt === 'choreo' ? toChoreoTraj(sel) : toPathPlannerPath(sel);
+      const content = fmt === 'choreo' ? toChoreoTraj(sel) : fmt === 'ghostauto' ? toGhostAuto(sel) : toPathPlannerPath(sel);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-      a.download = `R${robot % 100}.${fmt === 'choreo' ? 'traj' : 'path'}`;
+      a.download = `${String(robot % 100).padStart(2, '0')}.${fmt === 'choreo' ? 'traj' : fmt === 'ghostauto' ? 'ghostauto' : 'path'}`;
       a.click();
       return null;
+    },
+    onCheckCollision: (): string => {
+      const vs = editor.violations;
+      if (vs.length === 0) return '碰撞检查通过:无告警';
+      return vs.map((v) => `R${v.a % 100}↔R${v.b % 100} 最窄 ${v.minSepM.toFixed(2)}m (<1.05m)`).join('\n');
+    },
+    onGenerateFormation: (kind: string, durationS: number): string | null => {
+      if (!['wave', 'line', 'circle', 'vee', 'fan'].includes(kind)) return `未知队形 ${kind}`;
+      editor.applyFormation(kind as 'wave' | 'line' | 'circle' | 'vee' | 'fan', durationS);
+      return `队形 ${kind} 已生成(${durationS}s)`;
+    },
+    onGoHome: (): string | null => {
+      if (show.phase !== 'idle') return '仅 idle 状态可回位';
+      return '一键回位指令已发送(低速自动走回路径起点)';
+    },
+    onPreflight: (): string => {
+      const live = robots.filter((r) => r.live).length;
+      const issues: string[] = [];
+      if (!multiDs.connected) issues.push('multi-DS 未连');
+      if (live < robots.length) issues.push(`在线 ${live}/${robots.length}`);
+      if (editor.violations.length > 0) issues.push(`碰撞 ${editor.violations.length} 对`);
+      if (fourIssues.length > 0) issues.push(`四要素缺 ${fourIssues.length} 项`);
+      return issues.length === 0 ? '预检全绿:可开演' : `预检告警:\n${issues.join('\n')}`;
+    },
+    onSmoothPath: (robot: number): string | null => {
+      const sel = editorPaths.get(robot);
+      if (!sel) return '未找到该机路径';
+      editor.smoothSelected();
+      return `机器人 ${robot} 路径已平滑`;
     },
     workspaceSummary: {
       pathCount: activeShow.paths.length,

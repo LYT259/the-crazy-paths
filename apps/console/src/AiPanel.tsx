@@ -11,7 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from './i18n';
 import { SparkIcon } from './NavIcons';
 import {
-  executeAiTool, aiChat, buildWorkspaceContext, AI_PROVIDERS, AI_TIER_ORDER, migrateApproval,
+  executeAiTool, aiChat, aiChatStream, buildWorkspaceContext, AI_PROVIDERS, AI_SKILLS, AI_TOOLS,
+  AI_TIER_ORDER, migrateApproval,
   type AiApprovalLevel, type AiConfig, type AiEffort,
 } from './aiAssistant';
 import type { Strings } from './ui-strings';
@@ -167,7 +168,13 @@ export function AiPanel({ ctx, onClose }: {
     showMode: boolean;
     onModifyPath: (robot: number, idx: number, xM: number, yM: number) => string | null;
     onQueryState: () => string;
+    onQueryRobot: (robot: number) => string;
     onExportPath: (robot: number, fmt: string) => string | null;
+    onCheckCollision: () => string;
+    onGenerateFormation: (kind: string, durationS: number) => string | null;
+    onGoHome: () => string | null;
+    onPreflight: () => string;
+    onSmoothPath: (robot: number) => string | null;
     workspaceSummary: { pathCount: number; totalWaypoints: number; violations: number; showDuration: number; robotList: number[] };
   };
   onClose: () => void;
@@ -225,6 +232,8 @@ export function AiPanel({ ctx, onClose }: {
   // 多线程
   const [threads, setThreads] = useState<Thread[]>(loadThreads);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** DSH Session Search */
+  const [searchQuery, setSearchQuery] = useState('');
   useEffect(() => {
     try { localStorage.setItem(THREADS_KEY, JSON.stringify(threads.slice(0, THREADS_MAX))); } catch { /* */ }
   }, [threads]);
@@ -267,16 +276,40 @@ export function AiPanel({ ctx, onClose }: {
         return;
       }
       const sysPrompt = `你是 GHPaths 演控台的智能体。当前演出工程状态:\n${buildWorkspaceContext(ctx.workspaceSummary)}\n安全规则:你不能触发急停/使能/开演/停止——这些操作永远不在你的权限内。你可以:查询状态、导出路径、修改路径(需用户确认)。`;
-      const reply = await aiChat(config, [
+      // DSH Streaming:先放空 assistant 消息,SSE 逐字追加(打字机效果)
+      patchActive((m) => [...m, { role: 'assistant', content: '' }]);
+      const full = await aiChatStream(config, [
         { role: 'system', content: sysPrompt },
         ...history,
-      ], effort);
-      patchActive((m) => [...m, { role: 'assistant', content: reply }]);
+      ], effort, (delta) => {
+        patchActive((m) => {
+          const copy = [...m];
+          copy[copy.length - 1] = { role: 'assistant', content: copy[copy.length - 1]!.content + delta };
+          return copy;
+        });
+      });
+      if (!full) patchActive((m) => m.slice(0, -1)); // 空响应回退
     } catch (e) {
       patchActive((m) => [...m, { role: 'assistant', content: `API 错误: ${e instanceof Error ? e.message : String(e)}` }]);
     } finally {
       setBusy(false);
     }
+  };
+
+  /** DSH Skills:运行技能——新对话+技能系统提示+工具集限定 */
+  const runSkill = (skillId: string): void => {
+    const sk = AI_SKILLS.find((x) => x.id === skillId);
+    if (!sk) return;
+    const t: Thread = {
+      id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: `[${sk.name}] ${S.aiNewChat}`,
+      updatedAt: Date.now(),
+      msgs: [{ role: 'system', content: sk.systemPrompt, atMs: Date.now() }],
+    };
+    setThreads((ts) => [t, ...ts].slice(0, THREADS_MAX));
+    setActiveId(t.id);
+    setInput('');
+    setPendingCall(null);
   };
 
   /** ＋菜单:附带演出状态（编排/时长/碰撞摘要 → 输入框） */
@@ -338,8 +371,28 @@ export function AiPanel({ ctx, onClose }: {
       {/* ---------- 首页:对话列表 ---------- */}
       {!inChat && (
         <div className="ai-threads">
+          <input
+            className="ai-thread-search"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={S.aiSearchPh}
+          />
           <button className="ai-threads-new" onClick={startChat}>✧ {S.aiNewChat}</button>
-          {threads.map((t) => (
+          {/* DSH Skills:声明式技能——一键运行(注入技能提示词+限定工具集) */}
+          <p className="ai-cfg-label">{S.aiSkillTitle}</p>
+          {AI_SKILLS.map((sk) => (
+            <div key={sk.id} className="ai-skill-row" onClick={() => runSkill(sk.id)}>
+              <div style={{ flex: 1 }}>
+                <div className="ai-skill-name">{sk.name}</div>
+                <div className="ai-skill-desc">{sk.description}</div>
+              </div>
+              <button className="ai-skill-run" onClick={(e) => { e.stopPropagation(); runSkill(sk.id); }}>
+                {S.aiSkillRun}
+              </button>
+            </div>
+          ))}
+          {threads.filter((t) => !searchQuery.trim() || t.title.toLowerCase().includes(searchQuery.toLowerCase()) || t.msgs.some((m) => m.content.toLowerCase().includes(searchQuery.toLowerCase()))).map((t) => (
             <div key={t.id} className="ai-thread-row" role="button" tabIndex={0}
               onClick={() => setActiveId(t.id)}
               onKeyDown={(e) => { if (e.key === 'Enter') setActiveId(t.id); }}>
