@@ -293,7 +293,7 @@ export function App() {
   /** agent 面板高度（拖拽顶边把手调整;null = 满高） */
   const [aiPanelH, setAiPanelH] = useState<number | null>(() => {
     const v = Number(localStorage.getItem('ghpaths.ai.panelH'));
-    return Number.isFinite(v) && v >= 320 ? v : null;
+    return Number.isFinite(v) && v >= 280 ? v : null;
   });
   const [firstRun, setFirstRun] = useState(shouldShowFirstRun);
   const editorFileRef = useRef<HTMLInputElement | null>(null);
@@ -1893,7 +1893,7 @@ export function App() {
             }}
             onPointerMove={(e) => {
               if (e.buttons !== 1) return;
-              const h = Math.min(window.innerHeight, Math.max(320, window.innerHeight - e.clientY));
+              const h = Math.min(window.innerHeight, Math.max(280, window.innerHeight - e.clientY));
               setAiPanelH(h);
             }}
             onPointerUp={() => {

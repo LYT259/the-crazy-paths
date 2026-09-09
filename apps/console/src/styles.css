@@ -2662,3 +2662,113 @@ header .badge {
   font-size: 10.5px;
   color: var(--text-faint);
 }
+
+/* ===== P1-P5 主流 Harness 对齐(2026-09-07) ===== */
+
+/* P1: Composer 控件文字改白+加粗 */
+.ai-ctl {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* P1: Effort 两态 toggle(思考 开/关)——Apple segmented control 式 */
+.ai-effort-toggle {
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.ai-effort-toggle button {
+  font-size: 11px;
+  padding: 3px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: 0;
+}
+
+.ai-effort-toggle button:first-child { border-radius: 999px 0 0 999px; }
+.ai-effort-toggle button:last-child { border-radius: 0 999px 999px 0; }
+
+.ai-effort-toggle button.on {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+/* P2: 拖拽把手隐形——顶边 6px 为拖拽区,hover 出蓝线 */
+.ai-resize {
+  flex: none;
+  height: 6px;
+  margin: 0 -12px;
+  cursor: row-resize;
+  touch-action: none;
+  position: relative;
+  background: transparent;
+}
+
+.ai-resize::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 1px;
+  background: transparent;
+  transition: background 0.12s;
+}
+
+.ai-resize:hover::after,
+.ai-resize:active::after {
+  background: var(--accent);
+}
+
+/* P2: 删旧把手杠 */
+.ai-resize-grip { display: none !important; }
+
+/* P3: Markdown 渲染 */
+.ai-md { line-height: 1.55; }
+.ai-md-h { margin: 8px 0 4px; font-weight: 700; }
+.ai-md-h.ai-md-h { font-size: 14px; }
+.ai-md-list { margin: 4px 0; padding-left: 18px; }
+.ai-md-list li { margin: 2px 0; }
+.ai-md-code {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* P3: 停止按钮 */
+.ai-send-stop {
+  background: var(--bad) !important;
+}
+
+/* P4: @ / / 输入提示 */
+.ai-slash-hint {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  z-index: 10;
+}
+
+/* P5: token 计数 */
+.ai-ctx-count {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  margin-left: auto;
+  align-self: center;
+}

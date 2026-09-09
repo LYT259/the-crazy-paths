@@ -234,6 +234,8 @@ export function AiPanel({ ctx, onClose }: {
   const [activeId, setActiveId] = useState<string | null>(null);
   /** DSH Session Search */
   const [searchQuery, setSearchQuery] = useState('');
+  /** P4: @ / / 输入提示 */
+  const [slashHint, setSlashHint] = useState<'file' | 'cmd' | null>(null);
   useEffect(() => {
     try { localStorage.setItem(THREADS_KEY, JSON.stringify(threads.slice(0, THREADS_MAX))); } catch { /* */ }
   }, [threads]);
@@ -260,8 +262,12 @@ export function AiPanel({ ctx, onClose }: {
     model: aiModel || prov.model,
   };
 
+  const abortRef = useRef<AbortController | null>(null);
+
   const send = async (): Promise<void> => {
     if (!input.trim() || busy || !activeId) return;
+    const ac = new AbortController();
+    abortRef.current = ac;
     const text = input.trim();
     setInput('');
     setBusy(true);
@@ -359,11 +365,9 @@ export function AiPanel({ ctx, onClose }: {
         )}
         <span className="ai-head-glyph"><SparkIcon /></span>
         <span className="spacer" />
-        {inChat && (
-          <button className="ai-head-ghost" title={S.aiNewChat} onClick={() => { startChat(); setPendingCall(null); }}>
-            ✧ {S.aiNewChat}
-          </button>
-        )}
+        <button className="ai-head-ghost" title={S.aiNewChat} onClick={() => { startChat(); setPendingCall(null); }}>
+          ✧ {S.aiNewChat}
+        </button>
         <button className="ai-head-ghost" title={S.aiPanel} aria-label={S.aiPanel} onClick={onClose}>✕</button>
       </div>
       {disabled && <p className="ai-locked-banner">{S.aiDisabled}（演出态/模式锁）</p>}
@@ -378,7 +382,6 @@ export function AiPanel({ ctx, onClose }: {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={S.aiSearchPh}
           />
-          <button className="ai-threads-new" onClick={startChat}>✧ {S.aiNewChat}</button>
           {/* DSH Skills:声明式技能——一键运行(注入技能提示词+限定工具集) */}
           <p className="ai-cfg-label">{S.aiSkillTitle}</p>
           {AI_SKILLS.map((sk) => (
@@ -414,7 +417,9 @@ export function AiPanel({ ctx, onClose }: {
         <>
           <div className="ai-msgs" ref={msgsRef}>
             {active && active.msgs.map((m, i) => (
-              <div key={i} className={`ai-msg ai-msg-${m.role}`}>{m.content}</div>
+              <div key={i} className={`ai-msg ai-msg-${m.role}`}>
+                {m.role === 'assistant' ? <AiMarkdown text={m.content} /> : m.content}
+              </div>
             ))}
             {busy && <div className="ai-msg ai-msg-assistant ai-typing">●●●</div>}
           </div>
@@ -458,11 +463,31 @@ export function AiPanel({ ctx, onClose }: {
               <input
                 type="text"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  // P4: @ 触发文件提示 / / 触发命令提示
+                  const v = e.target.value;
+                  if (v.endsWith('@') || v.endsWith('/')) {
+                    setSlashHint(v.endsWith('/') ? 'cmd' : 'file');
+                  } else {
+                    setSlashHint(null);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { if (slashHint) { setSlashHint(null); return; } void send(); }
+                  if (e.key === 'Escape') setSlashHint(null);
+                }}
                 disabled={disabled}
               />
-              <button className="ai-send" aria-label={S.aiSend} title={S.aiSend} onClick={() => void send()} disabled={disabled || busy || !input.trim()}>
+              {slashHint === 'file' && (
+                <div className="ai-slash-hint">{S.aiAtHint}</div>
+              )}
+              {slashHint === 'cmd' && (
+                <div className="ai-slash-hint">{S.aiSlashHint}</div>
+              )}
+              <button className={`ai-send ${busy ? 'ai-send-stop' : ''}`} aria-label={busy ? 'Stop' : S.aiSend} title={busy ? 'Stop' : S.aiSend}
+                onClick={() => { if (busy) { abortRef.current?.abort(); setBusy(false); } else void send(); }}
+                disabled={disabled || (!busy && !input.trim())}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m5 12 7-7 7 7M12 19V5" />
@@ -479,9 +504,21 @@ export function AiPanel({ ctx, onClose }: {
               )}
               <AiDropdown label={S.aiPermission} value={tierName(approval, S)} items={tierItems}
                 onPick={(k) => setAi('approval', k)} disabled={disabled} />
-              <AiDropdown label={S.aiEffort}
-                value={effort === 'low' ? S.aiEffortFast : effort === 'med' ? S.aiEffortStd : S.aiEffortDeep}
-                items={effortItems} onPick={(k) => setAi('effort', k)} disabled={disabled} />
+              {/* P1: Effort 改两态 toggle(思考 开/关)——参考 Claude Code/Cursor */}
+              <div className="ai-effort-toggle" role="group" aria-label={S.aiEffort}>
+                <button
+                  className={effort === 'low' ? 'on' : ''}
+                  onClick={() => setAi('effort', 'low')}
+                  disabled={disabled}
+                >{S.aiThinkOff}</button>
+                <button
+                  className={effort !== 'low' ? 'on' : ''}
+                  onClick={() => setAi('effort', 'med')}
+                  disabled={disabled}
+                >{S.aiThinkOn}</button>
+              </div>
+              {/* P5: 上下文用量估算 */}
+              <span className="ai-ctx-count">{Math.round((active?.msgs.reduce((s2, m) => s2 + m.content.length, 0) ?? 0) / 4 / 1000)}k</span>
             </div>
             <input
               ref={fileRef}
@@ -501,12 +538,58 @@ export function AiPanel({ ctx, onClose }: {
     </div>
   );
 
-  /** 新建对话（空线程,首条消息发出时定标题） */
+  /** 新建对话——回列表页(不直接进聊天,用户点列表进入) */
   function startChat(): void {
-    const t: Thread = { id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: S.aiNewChat, updatedAt: Date.now(), msgs: [] };
-    setThreads((ts) => [t, ...ts].slice(0, THREADS_MAX));
-    setActiveId(t.id);
+    setActiveId(null);
     setInput('');
     setPendingCall(null);
   }
+}
+
+
+/** P3: AI 回复简易 Markdown 渲染(标题/粗体/代码块/列表/行内代码) */
+function AiMarkdown({ text }: { text: string }): JSX.Element {
+  // 按代码块分段
+  const parts = text.split(/```(?:\w+)?\n?([\s\S]*?)```/g);
+  return (
+    <div className="ai-md">
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <pre key={i} className="ai-md-code"><code>{part}</code></pre>
+        ) : (
+          <span key={i}>{renderInline(part)}</span>
+        ),
+      )}
+    </div>
+  );
+}
+
+function renderInline(text: string): Array<JSX.Element | string> {
+  const out: Array<JSX.Element | string> = [];
+  // 标题
+  const lines = text.split('\n');
+  let inList = false;
+  let listItems: string[] = [];
+  const flushList = (): void => {
+    if (inList && listItems.length > 0) {
+      out.push(<ul key={`ul-${out.length}`} className="ai-md-list">{listItems.map((li, j) => <li key={j}>{renderBold(li)}</li>)}</ul>);
+      listItems = [];
+      inList = false;
+    }
+  };
+  for (const line of lines) {
+    if (line.startsWith('### ')) { flushList(); out.push(<h4 key={out.length} className="ai-md-h">{renderBold(line.slice(4))}</h4>); }
+    else if (line.startsWith('## ')) { flushList(); out.push(<h3 key={out.length} className="ai-md-h">{renderBold(line.slice(3))}</h3>); }
+    else if (line.startsWith('# ')) { flushList(); out.push(<h2 key={out.length} className="ai-md-h">{renderBold(line.slice(2))}</h2>); }
+    else if (/^[-*] /.test(line)) { inList = true; listItems.push(line.slice(2)); }
+    else if (line.trim() === '') { flushList(); }
+    else { flushList(); out.push(<span key={out.length}>{renderBold(line)}<br /></span>); }
+  }
+  flushList();
+  return out;
+}
+
+function renderBold(text: string): Array<JSX.Element | string> {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return parts.map((p, i) => (i % 2 === 1 ? <strong key={i}>{p}</strong> : p));
 }

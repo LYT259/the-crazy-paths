@@ -108,6 +108,10 @@ export const EN: Strings = {
   dryReason: 'Dry-test lock active — enable/start/rehearse/go-home locked (e-stop unaffected; toggle in Settings)',
 
   ladTitle: 'Safety ladder',
+  aiThinkOn: 'Think',
+  aiThinkOff: 'Off',
+  aiAtHint: 'Type a filename to reference project files…',
+  aiSlashHint: '/preflight /collision /formation /smooth',
   aiSearchPh: 'Search chats…',
   aiSkillTitle: 'Skills',
   aiSkillRun: 'Run',
