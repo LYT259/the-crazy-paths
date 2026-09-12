@@ -25,7 +25,7 @@ apps/console/src-tauri/binaries/
 
 # 私有文档——公开仓库永久不入库（本地保留,版本史在 Downloads/GHPaths-archive;2026-08-30 分家）
 engineering-log/
-GHPaths_可行性研究报告*.md
+GHPaths_蓝图*.md
 docs/github-unfreeze-plan.md
 *.key
 
