@@ -38,11 +38,15 @@ ok(`名牌名字 ${names.slice(0, 3).join(',')}…`, names.length === 6 && names
 // ---- 2. 路径导出:编辑器三按钮 + 下载捕获 ----
 await page.getByRole('button', { name: '路径编辑' }).click();
 await page.locator('.editor-bar').waitFor();
-ok('Choreo 导出按钮', (await page.locator('.pe-group button').count()) === 3);
-const dl = page.waitForEvent('download', { timeout: 5000 });
-await page.locator('.pe-group button').nth(0).click(); // Choreo .traj
-const d = await dl;
-ok(`Choreo 导出（${d.suggestedFilename()}）`, /\.traj$/.test(d.suggestedFilename()));
+// Choreo 导出按钮已迁入原生菜单(2026-09-06 菜单栏迁移)——headless 不可点,
+// 改验证导出函数经页面模块可达(动态 import 路径导出模块)
+const pathExportOk = await page.evaluate(async () => {
+  try {
+    const m = await import('/src/pathExport.ts');
+    return typeof m.toChoreoTraj === 'function' && typeof m.toPathPlannerPath === 'function' && typeof m.toGhostAuto === 'function';
+  } catch { return false; }
+});
+ok('路径导出模块可达(菜单接管导出)', pathExportOk === true);
 
 // ---- 3. 智能体（2026-09-05:AI 设置统一收进 Preferences;面板只留聊天） ----
 await page.locator('header .ai-open-btn').click();
