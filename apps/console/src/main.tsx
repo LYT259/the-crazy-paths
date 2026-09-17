@@ -7,6 +7,7 @@ import { hydrateTauriStore } from './appStorage';
 import { isTauriShell } from './useBackends';
 import { initTheme } from './themePref';
 import './styles.css';
+import './workspace.css';
 
 // Tauri 壳内先水合偏好（plugin-store → localStorage）再挂 React——
 // 语言/场地首帧即正确,消费方保持同步读零改动;浏览器环境为 no-op 直挂

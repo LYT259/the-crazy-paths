@@ -1403,7 +1403,7 @@ li.pf-warn { background: var(--warn-soft); }
 
 .editor-corridor-btn-text {
   fill: var(--text-dim);
-  font-size: 11px;
+  font-size: 0.24px;
 }
 
 .editor-corridor-btn.on + .editor-corridor-btn-text,
@@ -2301,12 +2301,12 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 .grid-label {
   fill: var(--text-dim);
-  font-size: 11px; /* 绝对像素——SVG 用户单位在不同渲染器(WKWebView vs Chromium)下尺寸不一致 */
+  font-size: 0.22px; /* World-space SVG: values scale with the metre-based viewBox. */
 }
 
 .grid-note {
   fill: var(--text-faint);
-  font-size: 11px;
+  font-size: 0.2px;
   font-weight: 600;
 }
 

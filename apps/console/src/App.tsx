@@ -1,3 +1,4 @@
+import { WorkspaceSidebar, ProjectOverview, type WorkspacePage } from './Workspace';
 import { toChoreoTraj, toPathPlannerPath, toGhostAuto } from './pathExport';
 import { AiPanel } from './AiPanel';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ import { useLadder, setLadder, auditLadder, LADDER_SCALE, type LadderLevel } fro
 import { LadderCeremony } from './LadderCeremony';
 import { exportDiagnostics, type DiagContext } from './diagnostics';
 import { useUpdateChannel } from './updateChannel';
-import { PerformIcon, EditIcon, RobotsIcon, ReplayIcon, PreflightIcon, GearIcon, SparkIcon } from './NavIcons';
+import { ReplayIcon } from './NavIcons';
 // exportSave 按需动态导入(浏览器模式永不加载 Tauri 插件)
 
 const RAD2DEG = 180 / Math.PI;
@@ -283,7 +284,7 @@ export function App() {
   /** 演出模式锁（§10.7-1 + §3a:开演自动进入,回 idle 自动退出）:强制 1.0×、禁编辑/调参、急停放大 */
   const [showMode, setShowMode] = useState(false);
   /** rail 视图（§1d:演出 | 机器;场地=对话框入口,编辑=editMode 覆盖视图） */
-  const [view, setView] = useState<'perform' | 'robots'>('perform');
+  const [view, setView] = useState<Exclude<WorkspacePage, 'edit'>>('project');
   const [mapDlgOpen, setMapDlgOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   /** 静态障碍编辑模式（§9.3） */
@@ -350,7 +351,7 @@ export function App() {
       }
       if (e.key !== 'Escape') return;
       // Esc 分层:配置弹层 > agent 设置层 > 菜单(加号/下拉) > 关面板——下层开着时面板不动
-      if (document.querySelector('.prefs-overlay, .ai-config, .ai-menu')) return;
+      if (document.querySelector('.prefs-overlay, .settings-overlay, .ai-config, .ai-menu')) return;
       setZoomed(false);
       setAiOpen(false);
     };
@@ -570,6 +571,8 @@ export function App() {
     return () => un?.();
   }, []);
 
+  const menuFileRef = useRef<(action: string) => void>(() => {});
+
   // 原生菜单事件(2026-09-06:偏好设置/文件菜单——导入导出全部收进原生菜单栏)
   useEffect(() => {
     if (!isTauriShell()) return;
@@ -577,13 +580,14 @@ export function App() {
     let unPrefs: (() => void) | null = null;
     void import('@tauri-apps/api/event').then(async (ev) => {
       unPrefs = await ev.listen('menu:preferences', () => setPrefsOpen(true));
-      un = await ev.listen<string>('menu:file', (e) => handleMenuFile(e.payload));
+      un = await ev.listen<string>('menu:file', (e) => menuFileRef.current(e.payload));
     });
     return () => { un?.(); unPrefs?.(); };
   }, []);
 
   // 文件菜单动作分发(编辑器/回放/场地/连接——与原工具条按钮同逻辑)
   const handleMenuFile = (action: string): void => {
+    if ((show.phase !== 'idle' || replayActive) && ['file-new', 'file-open', 'file-import-json', 'file-import-field'].includes(action)) return;
     switch (action) {
       case 'file-new':
         editor.loadDemo();
@@ -629,16 +633,19 @@ export function App() {
         if (show.phase === 'idle') void openReplayFile();
         break;
       case 'file-import-field':
-        setPrefsOpen(true); // 场地管理在偏好设置里
+        setMapDlgOpen(true);
         break;
       case 'file-connect':
         setConnectOpen(true);
         break;
       case 'file-disconnect':
-        setView('robots');
+        stopShow();
+        setEnabled([]);
+        navigate('robots');
         break;
     }
   };
+  menuFileRef.current = handleMenuFile;
 
   // 导出选中机路径(菜单共用)
   const exportSelectedPath = (fmt: 'choreo' | 'pathplanner' | 'ghostauto'): void => {
@@ -749,12 +756,13 @@ export function App() {
   /** 开演（§3a:自动进入演出模式锁——强制 1.0×、禁编辑调参;结束回 idle 自动解锁。
    *  排练走 lock=false,保持可回编辑器） */
   const startShow = (lock = true): void => {
-    if (dryTest) return; // 干测试锁:使能路径函数级拦截（按钮禁用之外的双保险）
+    if (dryTest || show.phase !== 'idle' || replayActive) return; // 干测试锁:使能路径函数级拦截（按钮禁用之外的双保险）
     // 上一场未导出 → 先自动救出再清缓冲（联排连跑多场不丢日志）
     if (recorder.lineCount > 0 && !recorder.exported) {
       const t = recorder.exportText();
       if (t) downloadJsonl(t);
     }
+    setView('perform'); setEditMode(false); setPreflightOpen(false);
     if (lock) { setShowMode(true); show.setSpeed(1.0); }
     multiDs.send({ type: 'enableAll' });
     recorder.begin(teams, activeShow.id);
@@ -880,56 +888,45 @@ export function App() {
     void import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().startDragging());
   };
 
+  // Loading a recording from any entry point must leave the editing workspace.
+  useEffect(() => {
+    if (!replayActive) return;
+    setEditMode(false);
+    setPreview({ tS: 0, playing: false });
+    setPreflightOpen(false);
+    setView('review');
+  }, [replayActive]);
+
+  const currentPage: WorkspacePage = replayActive ? 'review' : editMode ? 'edit' : view;
+  const navigate = (page: WorkspacePage): void => {
+    if (show.phase !== 'idle' && (page === 'project' || page === 'edit' || page === 'review')) return;
+    if (replayActive && page === 'edit') return;
+    if (replayActive && page !== 'review') replay.close();
+    setPreview({ tS: 0, playing: false });
+    setEditMode(page === 'edit');
+    setEditorMsg(null);
+    setZoomed(false);
+    setView(page === 'edit' ? 'perform' : page);
+    setPreflightOpen(page === 'checks');
+  };
+  const pageTitles = { project: S.wsProject, robots: S.rvRobots, edit: S.wsEdit, checks: S.wsChecks, perform: S.wsPerform, review: S.wsReview };
+  const pageHints = { project: S.wsProjectHint, robots: S.wsRobotsHint, edit: S.wsEditHint, checks: S.wsChecksHint, perform: S.wsPerformHint, review: S.wsReviewHint };
+
   return (
-    <main className="app">
-      {/* editor-fit（2026-08-30 用户指令）:编辑器页任何窗口尺寸都不竖向滚动,一屏尽收 */}
+    <main className={`app workflow-app ${editMode ? 'is-editing' : ''}`}>
+      <WorkspaceSidebar page={currentPage} locked={show.phase !== 'idle'} replaying={replayActive}
+        liveCount={liveCount} total={activeRobots.length} onNavigate={navigate}
+        onSettings={() => setPrefsOpen(true)} onAssistant={() => setAiOpen(v => !v)} />
       <div className={`app-col ${editMode && !replayActive ? 'editor-fit' : ''}`}>
-      {/* 顶部导航（2026-08-30 用户指令:横条置顶、CC Switch 式、纯自绘图标无文字。
-          在 header 拖拽区内——dragWindow 已过滤 button,点击不会被 startDragging 吞掉） */}
-      <header onPointerDown={dragWindow}>
-        <nav className="rail" aria-label="primary">
-          <button
-            className={`rail-btn ${view === 'perform' && !editMode ? 'on' : ''}`}
-            aria-label={S.rvPerform}
-            title={S.appName}
-            onClick={() => {
-              setView('perform');
-              if (editMode) { setEditMode(false); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }
-            }}
-          >
-            <PerformIcon />
-          </button>
-          {!replayActive && !showMode && (
-            <button
-              className={`rail-btn edit-mode-btn ${editMode ? 'on' : ''}`}
-              aria-label={editMode ? S.exitEdit : S.pathEdit}
-              disabled={show.phase !== 'idle'}
-              title={show.phase !== 'idle' ? S.tNoEditDuringShow : S.tPathEditor}
-              onClick={() => { setEditMode(!editMode); setView('perform'); setEditorMsg(null); setPreview({ tS: 0, playing: false }); }}
-            >
-              <EditIcon />
-            </button>
-          )}
-          <div className="rail-sep" />
-          {/* 机器视图入口（§1d-2:连接机器并查看机器状态） */}
-          <button
-            className={`rail-btn ${view === 'robots' && !editMode ? 'on' : ''}`}
-            aria-label={S.rvRobots}
-            title={S.rmTitle}
-            onClick={() => setView('robots')}
-          >
-            <RobotsIcon />
-          </button>
-          <div className="rail-sep" />
-          <button
-            className="rail-btn"
-            aria-label={S.replayLog}
-            title={S.replayLog}
-            disabled={show.phase !== 'idle'}
-            onClick={() => void openReplayFile()}
-          >
-            <ReplayIcon />
-          </button>
+      <header className="workspace-header" onPointerDown={dragWindow}>
+        <div className="workspace-heading"><h1>{pageTitles[currentPage]}</h1><p>{pageHints[currentPage]}</p></div>
+        <div className="workspace-header-actions">
+          {(currentPage === 'project' || currentPage === 'edit') && <button onClick={() => handleMenuFile('file-save-bundle')}>{S.wsSave}</button>}
+          {currentPage === 'edit' && <button onClick={() => navigate('checks')}>{S.wsToChecks}<span aria-hidden="true"> ›</span></button>}
+          {currentPage === 'checks' && <button onClick={() => navigate('perform')}>{S.wsToPerform}<span aria-hidden="true"> ›</span></button>}
+        </div>
+      </header>
+      <div className={`workspace-content ${editMode ? 'editor-content' : ''}`}>
           <input
             ref={fileInputRef}
             type="file"
@@ -942,107 +939,51 @@ export function App() {
               e.target.value = '';
             }}
           />
-          <button
-            className={`rail-btn preflight-btn ${preflightOpen ? 'on' : ''}`}
-            aria-label={S.pfButton}
-            title={S.pfTitle}
-            onClick={() => setPreflightOpen((v) => !v)}
-          >
-            <PreflightIcon />
-          </button>
-        </nav>
-        {/* 标题文字已删（§1b）——窗口本身就是标识;红绿灯悬于此区左端(tauri x=76 对齐下方 2D 左缘) */}
-        {replayActive ? (
-          <span className="badge">{S.replayMode}</span>
-        ) : (
-          <span className={`badge ${show.phase === 'running' ? 'ok' : show.phase === 'held' ? 'warn' : ''}`}>
-            {show.phase === 'idle'
-              ? S.showNotStarted
-              : show.ended
-                ? S.showEnded
-                : show.phase === 'held'
-                  ? S.showPaused
-                  : S.showClock(show.tShowSeconds)}
-          </span>
-        )}
-        {recorder.recording && <span className="badge rec">{S.recording(recorder.lineCount)}</span>}
-        {anyEstop && <span className="badge estop-badge">⛔ {S.sbEstopped}</span>}
-        {dryTest && <span className="badge dry-badge">🔒 {S.dryBadge}</span>}
-        <div className="spacer" />
-        {/* 排练速度（§2c:单键循环 1→0.25→0.5→0.75→1;正式演出自动锁 1.0×） */}
-        {!replayActive && (
-          <span className="rh-speed" role="group" aria-label={S.rhSpeed} title={S.rhSpeedTip}>
-            {show.phase === 'idle' && !showMode ? (
-              <button className="active" onClick={() => {
-                const steps = [0.25, 0.5, 0.75, 1.0] as const;
-                const idx = steps.findIndex((r) => r === show.speed);
-                show.setSpeed(steps[(idx + 1) % steps.length]!);
-              }}>
-                {show.speed.toFixed(2).replace(/0$/, '')}×
-              </button>
-            ) : (
-              <span className="rh-speed-current">{show.speed.toFixed(2).replace(/0$/, '')}×</span>
-            )}
-          </span>
-        )}
-        {replayActive ? (
-          <>
-            <button onClick={() => replay.setPlaying(!replay.playing)}>{replay.playing ? S.pauseReplay : S.playReplay}</button>
-            <button title={S.rpStepBack} onClick={() => replay.stepBy(-100)}>⏮</button>
-            <button title={S.rpStepFwd} onClick={() => replay.stepBy(100)}>⏭</button>
-            <span className="replay-speed" role="group" aria-label={S.rpSpeed}>
-              {[0.5, 1, 2, 4].map((s) => (
-                <button
-                  key={s}
-                  className={replay.speed === s ? 'active' : ''}
-                  onClick={() => replay.setSpeed(s as 0.5 | 1 | 2 | 4)}
-                >
-                  {s}×
-                </button>
-              ))}
-            </span>
-            {replay.compare ? (
-              <button title={S.rpCompareClear} onClick={() => replay.clearCompare()}>⇄ {S.rpCompareOn}</button>
-            ) : (
-              <button title={S.rpCompare} onClick={() => compareInputRef.current?.click()}>⇄ {S.rpCompare}</button>
-            )}
             <input
-              ref={compareInputRef}
+              ref={editorFileRef}
               type="file"
-              accept=".jsonl,.txt,application/jsonl,text/plain"
+              accept=".json,application/json"
               style={{ display: 'none' }}
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) replay.loadCompareText(await f.text());
+                if (!f) return;
+                const text = await f.text();
+                // 演出配置整包:提取 show 给编辑器,field 走场地导入链路
+                try {
+                  const v = JSON.parse(text) as { type?: string; show?: unknown; field?: unknown };
+                  if (v.type === 'ghpaths-show-bundle' && v.show) {
+                    const err = editor.loadJson(JSON.stringify(v.show));
+                    if (v.field && fieldMap.importJson(JSON.stringify(v.field)) === null) {
+                      setEditorMsg(err ?? S.edBundleLoaded);
+                    } else {
+                      setEditorMsg(err ?? S.edBundleLoaded);
+                    }
+                    // §10.24:读四要素槽位(音视频引用),缺项警告即时可见
+                    const b = v as { audio?: { ref?: string }; video?: { ref?: string } };
+                    setAudioRef(typeof b.audio?.ref === 'string' ? b.audio.ref : '');
+                    setVideoRef(typeof b.video?.ref === 'string' ? b.video.ref : '');
+                    e.target.value = '';
+                    return;
+                  }
+                } catch { /* 非整包走裸 Show 路径 */ }
+                const err = editor.loadJson(text);
+                setEditorMsg(err ?? S.edLoaded);
                 e.target.value = '';
               }}
             />
-            <button onClick={() => replay.close()}>{S.exitReplay}</button>
-          </>
-        ) : (
-          <>
-            {show.phase === 'idle' ? (
-              <button
-                className="show-start"
-                disabled={dryTest}
-                title={dryTest ? S.dryReason : undefined}
-                onClick={() => startShow()}
-              >
-                {S.startShow}
-              </button>
-            ) : (
-              <>
-                {show.phase === 'running' ? (
-                  <button onClick={() => show.hold()}>{S.holdShow}</button>
-                ) : show.ended ? null : (
-                  <button onClick={() => show.resume()}>{S.resumeShow}</button>
-                )}
-                <button className="stop-all" onClick={stopShow}>
-                  {S.stopShow}
-                </button>
-              </>
-            )}
-            {recorder.lineCount > 0 && !recorder.recording && (
+
+      {view === 'project' && !editMode && !replayActive && <ProjectOverview
+        fieldName={fieldMap.map.name} size={`${w.toFixed(1)} × ${d.toFixed(1)} m`}
+        robotCount={activeRobots.length} liveCount={liveCount} pathCount={activeShow.paths.length}
+        duration={activeShow.durationShowUs / 1e6} audio={audioRef} video={videoRef}
+        locked={show.phase !== 'idle'} onAudio={setAudioRef} onVideo={setVideoRef}
+        onMap={() => setMapDlgOpen(true)} onOpen={() => handleMenuFile('file-open')}
+        onSave={() => handleMenuFile('file-save-bundle')} onNavigate={navigate} />}
+      {editorMsg && !editMode && <p className="editor-msg" role="status">{editorMsg}</p>}
+      {view === 'review' && !replayActive && <section className="recordings-page">
+        <div className="recordings-intro"><ReplayIcon /><h2>{recorder.lineCount ? S.wsExports : S.wsNoRecording}</h2><p>{S.wsRecordingHint}</p>
+          <button className="show-start" disabled={show.phase !== 'idle'} onClick={() => void openReplayFile()}>{S.replayLog}</button>
+        </div><div className="recording-exports">            {recorder.lineCount > 0 && !recorder.recording && (
               <>
                 <button onClick={() => { const t = recorder.exportText(); if (t) downloadJsonl(t); }}>
                   {S.exportLog}
@@ -1090,32 +1031,9 @@ export function App() {
                   </button>
                 )}
               </>
-            )}
-          </>
-        )}
-        {updSession && !showMode && (
-          <button
-            className={`upd-badge ${updReady ? 'ready' : ''} ${show.phase !== 'idle' ? 'blocked' : ''}`}
-            title={show.phase !== 'idle' ? S.updBadgeBlocked : updReady ? S.updBadgeReady : `${S.updBadgeDownloading(updPct)} v${updSession.version}`}
-            disabled={show.phase !== 'idle'}
-            onClick={() => { if (show.phase === 'idle' && updReady) void updSession.installAndRestart(); }}
-          >
-            {updReady ? S.updBadgeReady : S.updBadgeDownloading(updPct)}
-          </button>
-        )}
-        {updManual && (
-          <span className={`badge ${updManual === 'fail' ? 'estop-badge' : 'ok'}`}>
-            {updManual === 'checking' ? S.updChecking : updManual === 'latest' ? S.updNone : S.updFailed}
-          </span>
-        )}
-        {/* 智能体（§1c/§2b:VS Code 式置于顶栏右上,点击展开右侧并排侧栏） */}
-        {!showPure && (
-          <button className="ai-open-btn" title={S.aiPanel} aria-label={S.aiPanel} onClick={() => setAiOpen(true)}>
-            <SparkIcon />
-          </button>
-        )}
-      </header>
-
+            )}</div>
+        {replay.parseError && <p className="stat-bad" role="alert">{S.hintParseFail(replay.parseError)}</p>}
+      </section>}
       {/* 规划 vs 实际偏差（§9.2 PP Telemetry 摘要形态:演出中实时最大偏差）——纯净页隐藏 */}
       {show.phase !== 'idle' && !replayActive && !showPure && maxDevM !== null && (
         <p className="hint dev-hint">
@@ -1129,13 +1047,8 @@ export function App() {
           <button onClick={() => setCrashMark(null)}>{S.crashDismiss}</button>
         </p>
       )}
-      {preflightOpen && !editMode && !replayActive && !showPure && (
-        <>
-          <TelemetryTable robots={robots} dsMap={multiDs.robots} />
-          <TopicBrowser robots={robots} />
-        </>
-      )}
-      {preflightOpen && !editMode && !replayActive && !showPure && (
+
+      {preflightOpen && !editMode && !replayActive && (
         <PreflightPanel
           checks={buildPreflight({
             S,
@@ -1155,7 +1068,7 @@ export function App() {
           })}
         />
       )}
-      {preflightOpen && !editMode && !replayActive && !showPure && (
+      {preflightOpen && !editMode && !replayActive && (
         <div className="ladder-bar">
           <span className={`ladder-badge ladder-${ladder}`}>
             {S.ladTitle} {ladder} · {Math.round(LADDER_SCALE[ladder] * 100)}%
@@ -1181,8 +1094,29 @@ export function App() {
         </div>
       )}
 
+      {preflightOpen && !editMode && !replayActive && <>
+        <section className="rehearsal-panel"><div><h2>{S.wsRehearse}</h2><p className="section-note">{S.wsRehearseHint}</p></div>
+          <button disabled={show.phase !== 'idle' || dryTest} title={dryTest ? S.dryReason : S.rhDeployTip} onClick={startRehearse}>{S.rhDeploy}</button>
+            {/* 一键回位（§10.6-1）:arm 各机当前路径,时钟以 0.15× 低速走——机器人缓速回起点 */}
+            <button
+              title={S.goHomeTip}
+              disabled={show.phase !== 'idle' || liveCount === 0 || dryTest}
+              onClick={() => {
+                show.setSpeed(0.25);
+                multiDs.send({ type: 'enableAll' });
+                show.start();
+              }}
+            >
+              {S.goHome}
+            </button>
+        </section>
+        <details className="diagnostic-details"><summary>{S.wsDiagnostics}</summary>
+          <TelemetryTable robots={robots} dsMap={multiDs.robots} /><TopicBrowser robots={robots} />
+        </details>
+      </>}
+
       {/* canvas-bar + 画布 + 图表只属演出视图（§1d:机器视图不再夹着画布）;纯净页只留画布 */}
-      {view === 'perform' && !editMode && !showPure && (
+      {(view === 'perform' || replayActive) && !editMode && !showPure && (
         <div className="canvas-bar">
           <span className="seg" role="group" aria-label={S.t2d3dSwitch}>
             <button className={view3D ? '' : 'on'} aria-pressed={!view3D} onClick={() => setView3D(false)}>{S.view2D}</button>
@@ -1216,7 +1150,7 @@ export function App() {
           )}
         </div>
       )}
-      {view3D && !editMode && view === 'perform' ? (
+      {view3D && !editMode && (view === 'perform' || replayActive) ? (
         <section className={`stage-wrap ${zoomed ? 'big' : ''}`}>
           <Stage3D
             map={fieldMap.map}
@@ -1250,7 +1184,7 @@ export function App() {
         </section>
       ) : null}
 
-      {!view3D && !editMode && view === 'perform' && (
+      {!view3D && !editMode && (view === 'perform' || replayActive) && (
       <section className={`stage-wrap ${zoomed ? 'big' : ''}`}>
         {/* viewBox 四周留标注边（§2a:舞台长宽尺寸直接标在边框上——没导入底图也知道台子多大） */}
         <svg viewBox={`${-w / 2 - 0.7} ${-d / 2 - 0.75} ${w + 1.4} ${d + 1.35}`} className="stage">
@@ -1398,8 +1332,36 @@ export function App() {
       ) : null}
 
       {editMode && !replayActive ? (
-        <section className="stage-wrap">
-          {/* 画布专属容器（一屏化布局:画布吃剩余高度,时间线/工具条在画布下方而非被画布覆盖） */}
+        <section className="editor-workspace">
+          <div className="editor-center">
+            <div className="editor-toolbar">          <div className="editor-robot-tabs">
+            {[...editor.show.paths].sort((a, b) => a.robot - b.robot).map((p, i) => (
+              <button
+                key={p.robot}
+                className={editor.selectedRobot === p.robot ? 'active' : ''}
+                onClick={() => { editor.selectRobot(p.robot); editor.selectWaypoint(null); }}
+              >
+                <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={editor.selectedRobot === p.robot} />
+                {String(p.robot % 100).padStart(2, '0')}
+              </button>
+            ))}
+          </div>
+            <button
+              disabled={!editor.canUndo}
+              title={S.edUndoTip}
+              onClick={() => editor.undo()}
+            >
+             {S.edUndo}
+            </button>
+            <button
+              disabled={!editor.canRedo}
+              title={S.edRedoTip}
+              onClick={() => editor.redo()}
+            >
+              {S.edRedo}
+            </button>
+            <span className="vsep" />
+</div>
           <div className="editor-canvas-wrap">
             <EditorCanvas
               editor={editor}
@@ -1417,27 +1379,7 @@ export function App() {
             playheadTShowUs={editMode ? preview.tS * 1e6 : undefined}
             onSeek={(tUs) => setPreview((p) => ({ ...p, tS: tUs / 1e6 }))}
           />
-          <div className="editor-bar">
-            <span className="editor-hint">
-              {S.edHint}
-            </span>
-            <div className="spacer" />
-            <button
-              disabled={!editor.canUndo}
-              title={S.edUndoTip}
-              onClick={() => editor.undo()}
-            >
-             {S.edUndo}
-            </button>
-            <button
-              disabled={!editor.canRedo}
-              title={S.edRedoTip}
-              onClick={() => editor.redo()}
-            >
-              {S.edRedo}
-            </button>
-            <span className="vsep" />
-            {/* 仿真预演（计划书 Phase 3）:本地动画排练——不经 NT/DS/录制 */}
+            <div className="editor-bar local-preview"><span className="local-preview-label">{S.wsLocalPreview}</span>            {/* 仿真预演（计划书 Phase 3）:本地动画排练——不经 NT/DS/录制 */}
             {preview.playing ? (
               <button onClick={() => setPreview((p) => ({ ...p, playing: false }))}>{S.pvPause}</button>
             ) : (
@@ -1454,41 +1396,53 @@ export function App() {
               {Number.isFinite(previewSepM) ? ` · ${S.pvLiveSep(previewSepM)}` : ''}
             </span>
             <span className="vsep" />
-            {/* 部署排练:当前编排真实跑一遍,结束自动回编辑器 */}
-            <button
-              disabled={show.phase !== 'idle' || dryTest}
-              title={dryTest ? S.dryReason : S.rhDeployTip}
-              onClick={startRehearse}
-            >
-              {S.rhDeploy}
-            </button>
-            <span className="vsep" />
-            {/* 静态障碍（§9.3 舞台布景:点击画布放置/移除,碰撞联动） */}
-            <button
-              className={obstacleMode ? 'active' : ''}
-              title={S.obModeTip}
-              onClick={() => setObstacleMode((v) => !v)}
-            >
-              {S.obMode}
-            </button>
-            {editor.obstacleViolations.length > 0 && (
-              <span className="editor-violation">
-                {S.obClearance(editor.obstacleViolations[0]!.clearanceM)} ×{editor.obstacleViolations.length}
-              </span>
-            )}
-            {/* 一键回位（§10.6-1）:arm 各机当前路径,时钟以 0.15× 低速走——机器人缓速回起点 */}
-            <button
-              title={S.goHomeTip}
-              disabled={show.phase !== 'idle' || liveCount === 0 || dryTest}
-              onClick={() => {
-                show.setSpeed(0.25);
-                multiDs.send({ type: 'enableAll' });
-                show.start();
-              }}
-            >
-              {S.goHome}
-            </button>
-            {/* 路径平滑（usePathEditor"Phase 3 后续"项）:折角→样条曲线,锚点时刻不动 */}
+</div>
+            <p className="editor-guidance">{S.edHint} · {S.wsLocalHint}</p>
+          </div>
+          <aside className="editor-inspector" aria-label={S.wsInspector}>
+            <h2>{S.wsInspector}</h2>
+            <p className="inspector-selection">{S.rvRobots} {editor.selectedRobot}</p>
+          {/* 航点事件编辑（§9.2:选中航点到达时触发——炮塔/停顿） */}
+          {editor.selectedWaypoint !== null && (
+            <div className="wp-event-editor">
+              <span className="prefs-hint">{S.evLabel} #{editor.selectedWaypoint}</span>
+              <select
+                value={selectedPathWp?.event?.kind ?? 'none'}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
+                    v === 'turret' ? { kind: 'turret', angleRad: 0 } : v === 'pause' ? { kind: 'pause', durationS: 1 } : null);
+                }}
+              >
+                <option value="none">{S.evNone}</option>
+                <option value="turret">{S.evTurret}</option>
+                <option value="pause">{S.evPause}</option>
+              </select>
+              {selectedPathWp?.event?.kind === 'turret' && (
+                <label>
+                  {S.evTurretAngle}
+                  <input
+                    type="number" min={-180} max={180} step={5}
+                    defaultValue={Math.round((selectedPathWp.event.angleRad * 180) / Math.PI)}
+                    onChange={(e) => editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
+                      { kind: 'turret', angleRad: (Number(e.target.value) * Math.PI) / 180 })}
+                  />
+                </label>
+              )}
+              {selectedPathWp?.event?.kind === 'pause' && (
+                <label>
+                  {S.evPauseDur}
+                  <input
+                    type="number" min={0.1} max={30} step={0.5}
+                    defaultValue={selectedPathWp.event.durationS}
+                    onChange={(e) => editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
+                      { kind: 'pause', durationS: Number(e.target.value) })}
+                  />
+                </label>
+              )}
+            </div>
+          )}
+            <section className="inspector-group"><h3>{S.wsFormation}</h3>            {/* 路径平滑（usePathEditor"Phase 3 后续"项）:折角→样条曲线,锚点时刻不动 */}
             <button title={S.edSmoothTip} onClick={() => editor.smoothAll()}>
               {S.edSmooth}
             </button>
@@ -1536,119 +1490,34 @@ export function App() {
             )}
             <span className="vsep" />
 
-            {/* 演出配置整包:路径+场地一键存取（§8.7"演出配置文件"）;导入自动换场地 */}
-            
-
-            {/* 路径格式导出（§10.17:联合演出——客队用自家 Choreo/PPLib 直接执行） */}
-
-            <button onClick={() => editor.loadDemo()}>{S.edResetDemo}</button>
-            <span className="vsep" />
-            {/* §10.24 四要素槽位:音视频引用(Phase 4 实装播放;现在先入文件) */}
-            <input
-              className="ed-av-ref"
-              value={audioRef}
-              onChange={(e) => setAudioRef(e.target.value)}
-              placeholder={S.edAudioRef}
-              title={S.edAudioRef}
-            />
-            <input
-              className="ed-av-ref"
-              value={videoRef}
-              onChange={(e) => setVideoRef(e.target.value)}
-              placeholder={S.edVideoRef}
-              title={S.edVideoRef}
-            />
-            {fourIssues.length > 0 && (
-              <span className="editor-msg stat-bad" title={fourIssues.join('; ')}>
-                ⚠ {S.pfFourMissing(fourIssues.length)}
+</section>
+            <details className="inspector-group"><summary>{S.wsStage}</summary>            {/* 静态障碍（§9.3 舞台布景:点击画布放置/移除,碰撞联动） */}
+            <button
+              className={obstacleMode ? 'active' : ''}
+              title={S.obModeTip}
+              onClick={() => setObstacleMode((v) => !v)}
+            >
+              {S.obMode}
+            </button>
+            {editor.obstacleViolations.length > 0 && (
+              <span className="editor-violation">
+                {S.obClearance(editor.obstacleViolations[0]!.clearanceM)} ×{editor.obstacleViolations.length}
               </span>
             )}
-            <input
-              ref={editorFileRef}
-              type="file"
-              accept=".json,application/json"
-              style={{ display: 'none' }}
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                const text = await f.text();
-                // 演出配置整包:提取 show 给编辑器,field 走场地导入链路
-                try {
-                  const v = JSON.parse(text) as { type?: string; show?: unknown; field?: unknown };
-                  if (v.type === 'ghpaths-show-bundle' && v.show) {
-                    const err = editor.loadJson(JSON.stringify(v.show));
-                    if (v.field && fieldMap.importJson(JSON.stringify(v.field)) === null) {
-                      setEditorMsg(err ?? S.edBundleLoaded);
-                    } else {
-                      setEditorMsg(err ?? S.edBundleLoaded);
-                    }
-                    // §10.24:读四要素槽位(音视频引用),缺项警告即时可见
-                    const b = v as { audio?: { ref?: string }; video?: { ref?: string } };
-                    setAudioRef(typeof b.audio?.ref === 'string' ? b.audio.ref : '');
-                    setVideoRef(typeof b.video?.ref === 'string' ? b.video.ref : '');
-                    e.target.value = '';
-                    return;
-                  }
-                } catch { /* 非整包走裸 Show 路径 */ }
-                const err = editor.loadJson(text);
-                setEditorMsg(err ?? S.edLoaded);
-                e.target.value = '';
-              }}
-            />
-            {editorMsg && <span className="editor-msg">{editorMsg}</span>}
-          </div>
-          {/* 航点事件编辑（§9.2:选中航点到达时触发——炮塔/停顿） */}
-          {editor.selectedWaypoint !== null && (
-            <div className="wp-event-editor">
-              <span className="prefs-hint">{S.evLabel} #{editor.selectedWaypoint}</span>
-              <select
-                value={selectedPathWp?.event?.kind ?? 'none'}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
-                    v === 'turret' ? { kind: 'turret', angleRad: 0 } : v === 'pause' ? { kind: 'pause', durationS: 1 } : null);
-                }}
-              >
-                <option value="none">{S.evNone}</option>
-                <option value="turret">{S.evTurret}</option>
-                <option value="pause">{S.evPause}</option>
-              </select>
-              {selectedPathWp?.event?.kind === 'turret' && (
-                <label>
-                  {S.evTurretAngle}
-                  <input
-                    type="number" min={-180} max={180} step={5}
-                    defaultValue={Math.round((selectedPathWp.event.angleRad * 180) / Math.PI)}
-                    onChange={(e) => editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
-                      { kind: 'turret', angleRad: (Number(e.target.value) * Math.PI) / 180 })}
-                  />
-                </label>
-              )}
-              {selectedPathWp?.event?.kind === 'pause' && (
-                <label>
-                  {S.evPauseDur}
-                  <input
-                    type="number" min={0.1} max={30} step={0.5}
-                    defaultValue={selectedPathWp.event.durationS}
-                    onChange={(e) => editor.setWaypointEvent(editor.selectedRobot, editor.selectedWaypoint ?? 0,
-                      { kind: 'pause', durationS: Number(e.target.value) })}
-                  />
-                </label>
-              )}
+</details>
+            <details className="inspector-group"><summary>{S.wsEditTools}</summary>            <div className="inspector-export"><button onClick={() => handleMenuFile('file-import-json')}>{S.wsOpen}</button>
+              <button onClick={() => handleMenuFile('file-export-json')}>{S.edExportJson}</button>
+              <button onClick={() => handleMenuFile('file-export-choreo')}>Choreo</button>
+              <button onClick={() => handleMenuFile('file-export-pp')}>PathPlanner</button>
+              <button onClick={() => handleMenuFile('file-export-ghost')}>Ghost</button>
             </div>
-          )}
-          <div className="editor-robot-tabs">
-            {[...editor.show.paths].sort((a, b) => a.robot - b.robot).map((p, i) => (
-              <button
-                key={p.robot}
-                className={editor.selectedRobot === p.robot ? 'active' : ''}
-                onClick={() => { editor.selectRobot(p.robot); editor.selectWaypoint(null); }}
-              >
-                <span className={`dot robot-dot-${(i % 6) + 1}`} data-on={editor.selectedRobot === p.robot} />
-                {String(p.robot % 100).padStart(2, '0')}
-              </button>
-            ))}
-          </div>
+              <button onClick={() => editor.loadDemo()}>{S.edResetDemo}</button>
+            </details>
+            <section className="inspector-group"><h3>{S.wsMedia}</h3><p className="section-note">{S.wsMediaHint}</p><button onClick={() => navigate('project')}>{S.wsProject} ›</button></section>
+            {fourIssues.length > 0 && <p className="section-note warn-text" title={fourIssues.join('; ')}>{S.pfFourMissing(fourIssues.length)}</p>}
+            {editorMsg && <p className="editor-msg" role="status">{editorMsg}</p>}
+            <button className="inspector-next" onClick={() => navigate('checks')}>{S.wsToChecks} ›</button>
+          </aside>
         </section>
       ) : null}
 
@@ -1656,7 +1525,7 @@ export function App() {
 
       {/* 机器视图（§1d-2:连接机器并查看机器状态——机队管理从演出页迁入,演出页保持清爽;
           演出进行中也可见,作为逐机使能/急停/清急停的操作面） */}
-      {view === 'robots' && !editMode && (
+      {view === 'robots' && !editMode && !replayActive && (
       <section className="panel robots-panel">
         <div className="robots-mgmt">
           <b className="rm-title">{S.rmTitle}</b>
@@ -1812,6 +1681,116 @@ export function App() {
         </div>
       </section>
       )}
+      </div>
+      <header className="session-transport" aria-label={S.wsPerform}>
+        {replayActive ? (
+          <span className="badge">{S.replayMode}</span>
+        ) : (
+          <span className={`badge ${show.phase === 'running' ? 'ok' : show.phase === 'held' ? 'warn' : ''}`}>
+            {show.phase === 'idle'
+              ? S.showNotStarted
+              : show.ended
+                ? S.showEnded
+                : show.phase === 'held'
+                  ? S.showPaused
+                  : S.showClock(show.tShowSeconds)}
+          </span>
+        )}
+        {recorder.recording && <span className="badge rec">{S.recording(recorder.lineCount)}</span>}
+        {anyEstop && <span className="badge estop-badge">⛔ {S.sbEstopped}</span>}
+        {dryTest && <span className="badge dry-badge">🔒 {S.dryBadge}</span>}
+        <div className="spacer" />
+        {/* 排练速度明确选择;正式演出自动锁 1.0×。 */}
+        {!replayActive && (
+          <label className="rh-speed">{S.rhSpeed}
+            <select aria-label={S.rhSpeed} value={show.speed} disabled={show.phase !== 'idle' || showMode}
+              onChange={e => {
+                const rate = Number(e.target.value);
+                if (rate === 0.25 || rate === 0.5 || rate === 0.75 || rate === 1) show.setSpeed(rate);
+              }}>
+              {[0.25, 0.5, 0.75, 1].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
+            </select>
+          </label>
+        )}
+        {replayActive ? (
+          <>
+            <button onClick={() => replay.setPlaying(!replay.playing)}>{replay.playing ? S.pauseReplay : S.playReplay}</button>
+            <button title={S.rpStepBack} onClick={() => replay.stepBy(-100)}>⏮</button>
+            <button title={S.rpStepFwd} onClick={() => replay.stepBy(100)}>⏭</button>
+            <span className="replay-speed" role="group" aria-label={S.rpSpeed}>
+              {[0.5, 1, 2, 4].map((s) => (
+                <button
+                  key={s}
+                  className={replay.speed === s ? 'active' : ''}
+                  onClick={() => replay.setSpeed(s as 0.5 | 1 | 2 | 4)}
+                >
+                  {s}×
+                </button>
+              ))}
+            </span>
+            {replay.compare ? (
+              <button title={S.rpCompareClear} onClick={() => replay.clearCompare()}>⇄ {S.rpCompareOn}</button>
+            ) : (
+              <button title={S.rpCompare} onClick={() => compareInputRef.current?.click()}>⇄ {S.rpCompare}</button>
+            )}
+            <input
+              ref={compareInputRef}
+              type="file"
+              accept=".jsonl,.txt,application/jsonl,text/plain"
+              style={{ display: 'none' }}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) replay.loadCompareText(await f.text());
+                e.target.value = '';
+              }}
+            />
+            <button onClick={() => replay.close()}>{S.exitReplay}</button>
+          </>
+        ) : (
+          <>
+            {show.phase === 'idle' ? (!editMode && (view === 'perform' || view === 'checks') ? (
+              <button
+                className="show-start"
+                disabled={dryTest}
+                title={dryTest ? S.dryReason : undefined}
+                onClick={() => startShow()}
+              >
+                {S.startShow}
+              </button>
+            ) : null) : (
+              <>
+                {show.phase === 'running' ? (
+                  <button onClick={() => show.hold()}>{S.holdShow}</button>
+                ) : show.ended ? null : (
+                  <button onClick={() => show.resume()}>{S.resumeShow}</button>
+                )}
+                <button className="stop-all" onClick={stopShow}>
+                  {S.stopShow}
+                </button>
+              </>
+            )}
+
+          </>
+        )}
+        {updSession && !showMode && (
+          <button
+            className={`upd-badge ${updReady ? 'ready' : ''} ${show.phase !== 'idle' ? 'blocked' : ''}`}
+            title={show.phase !== 'idle' ? S.updBadgeBlocked : updReady ? S.updBadgeReady : `${S.updBadgeDownloading(updPct)} v${updSession.version}`}
+            disabled={show.phase !== 'idle'}
+            onClick={() => { if (show.phase === 'idle' && updReady) void updSession.installAndRestart(); }}
+          >
+            {updReady ? S.updBadgeReady : S.updBadgeDownloading(updPct)}
+          </button>
+        )}
+        {updManual && (
+          <span className={`badge ${updManual === 'fail' ? 'estop-badge' : 'ok'}`}>
+            {updManual === 'checking' ? S.updChecking : updManual === 'latest' ? S.updNone : S.updFailed}
+          </span>
+        )}
+        <button className="estop-btn global-estop" onClick={estopAll} title={S.stopAll}>
+          <span className="estop-symbol" aria-hidden="true" />{S.stopAll}<kbd>Space</kbd>
+        </button>
+      </header>
       {ladderConfirm && (
         <div className="prefs-overlay" onClick={() => setLadderConfirm(null)}>
           <div className="prefs-card" role="dialog" aria-modal="true" aria-label={S.ladConfirmTitle} onClick={(e) => e.stopPropagation()}>
@@ -1843,7 +1822,7 @@ export function App() {
               ))}
             </div>
             <div className="prefs-options">
-              <button className="show-start" onClick={() => { setView('robots'); setConnectOpen(false); }}>
+              <button className="show-start" onClick={() => { navigate('robots'); setConnectOpen(false); }}>
                 {S.mcManage}
               </button>
               <button onClick={() => setConnectOpen(false)}>{S.mcCancel}</button>

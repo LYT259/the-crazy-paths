@@ -84,16 +84,22 @@ export function EditorCanvas({
   // 键盘删除
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (running || e.defaultPrevented || e.isComposing) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (
+        target.closest('input, textarea, select') || target.isContentEditable
+      )) return;
       if ((e.key === 'Delete' || e.key === 'Backspace') && editor.selectedWaypoint !== null) {
         const idx = editor.selectedWaypoint;
         if (idx > 0 && idx < (selectedPath?.waypoints.length ?? 0) - 1) {
+          e.preventDefault();
           editor.deleteWaypoint(idx);
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editor, selectedPath]);
+  }, [editor, selectedPath, running]);
 
   const onPointerMove = (e: React.PointerEvent): void => {
     if (headingDrag !== null) {
