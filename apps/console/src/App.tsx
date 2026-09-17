@@ -861,8 +861,8 @@ export function App() {
     onSmoothPath: (robot: number): string | null => {
       const sel = editorPaths.get(robot);
       if (!sel) return '未找到该机路径';
-      editor.smoothSelected();
-      return `机器人 ${robot} 路径已平滑`;
+      editor.smoothAll();
+      return '全部路径已平滑';
     },
     workspaceSummary: {
       pathCount: activeShow.paths.length,

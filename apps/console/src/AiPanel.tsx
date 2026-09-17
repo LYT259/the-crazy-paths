@@ -20,6 +20,7 @@ import type { Strings } from './ui-strings';
 interface Msg {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  atMs?: number;
 }
 
 interface Thread {

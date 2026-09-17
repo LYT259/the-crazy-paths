@@ -13,7 +13,7 @@
  */
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,19 +50,35 @@ const STU = join(ROOT, 'apps', 'console', 'src-tauri', 'target', TGT, 'release')
 console.log(`构建 Tauri（--target ${TGT} --bundles app）…`);
 execSync(`npx tauri build --target ${TGT} --bundles app`, { cwd: join(ROOT, 'apps', 'console'), stdio: 'inherit', env: process.env });
 
+// 2026-09-07 修复:tauri 的 linker-signed adhoc 签名只 seal 主二进制,Resources(icon.icns 等)
+// 在 seal 之外——quarantine 下 Gatekeeper 报"已损坏"而非"仍要打开"。
+// 修复:--deep ad-hoc 重签,把 Resources 一并 seal 进签名。
+const builtApp = join(STU, 'bundle', 'macos', 'GHPaths.app');
+if (!existsSync(builtApp)) throw new Error(`构建产物缺失: ${builtApp}`);
+console.log('codesign --deep 重签(修复 resources seal)…');
+execSync(`codesign --force --deep --sign - ${JSON.stringify(builtApp)}`, { stdio: 'inherit' });
+
 // 3) 收集产物
 mkdirSync(OUT, { recursive: true });
 let dmgSrc = join(STU, 'bundle', 'dmg', dmgName);
-if (!existsSync(dmgSrc)) {
-  // 兜底:hdiutil UDZO 直接打 dmg(无 AppleScript,无头会话可靠;无拖拽美化,功能等价)
-  console.log('dmg 未产出——hdiutil 兜底生成');
-  mkdirSync(dirname(dmgSrc), { recursive: true }); // --bundles app 时 bundle/dmg/ 目录不存在,hdiutil 需先建
+{
+  // 2026-09-07 修复:无条件重打——此前 existsSync 判断会命中历史残留 dmg
+  // (如 0.1.1),导致"发 0.2.0 实际装出 0.1.1"的错版事故
+  console.log('hdiutil 打 dmg(含 GHPaths.app + Applications 符号链接)…');
+  mkdirSync(dirname(dmgSrc), { recursive: true });
   // 2026-09-06 复查修复:兜底源必须是本次 universal 构建产物。此前指向 target/release
   // （宿主架构历史构建）,打出来的"universal" dmg 实为过期单架构旧版——Intel Mac 直接不可运行。
   const dmgAppSrc = join(STU, 'bundle', 'macos', 'GHPaths.app');
   if (!existsSync(dmgAppSrc)) throw new Error(`未找到 universal 构建产物 ${dmgAppSrc}`);
+  // 2026-09-07 修复:先组装"GHPaths.app + Applications 符号链接"的暂存目录,
+  // 用户打开 dmg 后可拖拽安装(此前只有裸 .app,无拖拽目标)。
+  const dmgStage = join(STU, 'bundle', 'dmg', 'stage');
+  rmSync(dmgStage, { recursive: true, force: true });
+  mkdirSync(dmgStage, { recursive: true });
+  execSync(`cp -R ${JSON.stringify(dmgAppSrc)} ${JSON.stringify(join(dmgStage, 'GHPaths.app'))}`);
+  execSync(`ln -s /Applications ${JSON.stringify(join(dmgStage, 'Applications'))}`);
   execSync(
-    `hdiutil create -volname GHPaths -srcfolder ${JSON.stringify(dmgAppSrc)} -ov -format UDZO ${JSON.stringify(dmgSrc)}`,
+    `hdiutil create -volname GHPaths -srcfolder ${JSON.stringify(dmgStage)} -ov -format UDZO ${JSON.stringify(dmgSrc)}`,
     { stdio: 'inherit' },
   );
 }
@@ -71,6 +87,8 @@ copyFileSync(dmgSrc, join(OUT, dmgName));
 // dmg 内容校验（2026-09-06 补:tar.gz 一直有 lipo 断言,dmg 此前裸奔——装进 dmg 的
 // 同样必须版本一致 + 双架构,防"文件名 universal、内容过期宿主构建"再次溜出去）
 console.log('校验 dmg 内容（版本 + 双架构）…');
+// 先卸载可能残留的同名旧卷(避免挂到 "GHPaths 1" 导致校验路径不匹配)
+try { execSync('hdiutil detach -quiet /Volumes/GHPaths'); } catch { /* 没挂载就算了 */ }
 execSync(`hdiutil attach -nobrowse -readonly -quiet ${JSON.stringify(join(OUT, dmgName))}`);
 try {
   const dmgApp = '/Volumes/GHPaths/GHPaths.app';
