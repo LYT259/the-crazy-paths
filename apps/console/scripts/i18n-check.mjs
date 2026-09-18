@@ -1,6 +1,6 @@
 // i18n 目录自检：EN 键位与 zh-CN 齐平 + zh-TW 派生样本输出
-import { S } from '../src/ui-strings';
-import { EN } from '../src/strings-en';
+import { S } from '../src/ui-strings.ts';
+import { EN } from '../src/strings-en.ts';
 import * as OpenCC from 'opencc-js';
 
 const zhKeys = Object.keys(S).sort();
