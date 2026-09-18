@@ -21,34 +21,32 @@ await page.goto(BASE);
 await page.waitForLoadState('domcontentloaded');
 
 // ---- 1. 跟随系统：en-US 环境默认英文 ----
-// §1b 标题已删;智能体入口已图标化——语言指示锚点改用 header 启动演出按钮文案
-const agentText = async () => ((await page.locator('header button.show-start').textContent()) ?? '').trim();
+// Workspace 重构后 header 无常驻启动按钮——语言指示锚点改用侧栏「机器」按钮(三语言文案:Robots/机器/機器)
+const agentText = async () => ((await page.locator('.workspace-nav .rail-btn').nth(1).textContent()) ?? '').trim();
 let lang = await agentText();
-ok('跟随系统:en-US 环境默认英文', lang === 'Start Show', `lang="${lang}"`);
+ok('跟随系统:en-US 环境默认英文', lang === 'Robots', `lang="${lang}"`);
 
 // ---- 2. ⌘, 打开 Preferences ----
 await page.keyboard.press('Meta+,');
-const dialog = page.locator('.prefs-card');
+const dialog = page.locator('.settings-window'); // 偏好设置=分类窗口(Workspace/设置重构后)
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
 ok('⌘, 打开 Preferences', await dialog.isVisible());
-let prefTitle = await dialog.locator('h2').textContent();
+let prefTitle = await dialog.locator('.settings-titlebar h2').textContent();
 ok('Preferences 标题随语言(英文)', prefTitle === 'Settings', `title="${prefTitle}"`);
 
 // ---- 3. 切简体:立即生效 ----
-await dialog.getByRole('radio', { name: '简体中文' }).click();
+await dialog.locator('.settings-choice', { hasText: '简体中文' }).click();
 lang = await agentText();
-ok('切简体:启动演出按钮即时切换', lang === '启动演出', `lang="${lang}"`);
-const startBtn = await page.locator('header button.show-start').textContent().catch(() => null);
-ok('切简体:按钮文案（无后端面板时启动演出按钮存在）', startBtn === '启动演出', `btn="${startBtn}"`);
+ok('切简体:机器按钮即时切换', lang === '机器', `lang="${lang}"`);
 
 // ---- 4. 切繁体（弹窗仍开着——⌘, 是切换语义,勿重复按） ----
-await dialog.getByRole('radio', { name: '繁體中文' }).click();
+await dialog.locator('.settings-choice', { hasText: '繁體中文' }).click();
 lang = await agentText();
-// §1d:机器坞在 rail 机器视图里——先关弹窗(遮罩挡 rail),进视图再断言文案
+// §1d:机器坞在侧栏「机器」页里——先关弹窗(遮罩挡侧栏),进视图再断言文案
 await page.keyboard.press('Escape');
-await page.getByRole('button', { name: '機器' }).click();
+await page.locator('.workspace-nav .rail-btn').nth(1).click();
 const hint = await page.locator('.rm-title').textContent();
-ok('切繁体:启动演出(繁化)', lang === '啟動演出', `lang="${lang}"`);
+ok('切繁体:机器按钮已转换', lang === '機器', `lang="${lang}"`);
 ok('切繁体:提示文案已转换', /機|連|場|啟/.test(hint ?? ''), `hint="${hint?.slice(0, 30)}"`);
 
 // ---- 5. 持久化:reload 后保持繁体 ----
@@ -57,21 +55,21 @@ await page.waitForLoadState('domcontentloaded');
 lang = await agentText();
 const stored = await page.evaluate(() => localStorage.getItem('ghpaths.lang'));
 ok('持久化:localStorage=zh-TW', stored === 'zh-TW', `stored="${stored}"`);
-ok('持久化:reload 后仍繁体', lang === '啟動演出', `lang="${lang}"`);
+ok('持久化:reload 后仍繁体', lang === '機器', `lang="${lang}"`);
 
 // ---- 6. reload 后弹窗已重置:⌘, 重开 + 跟随系统恢复 + Esc 关闭 ----
 // （reload 后界面仍是繁体——选项文案也是繁体,故按位置取第一项 = 跟随系统）
 await page.keyboard.press('Meta+,');
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
-await dialog.locator('.prefs-options button').first().click();
+await dialog.locator('.settings-choice').first().click(); // reload 后回到通用分节,第一项=跟随系统
 lang = await agentText();
-ok('恢复跟随系统:回到英文(en-US 环境)', lang === 'Start Show', `lang="${lang}"`);
+ok('恢复跟随系统:回到英文(en-US 环境)', lang === 'Robots', `lang="${lang}"`);
 await page.keyboard.press('Escape');
 ok('Esc 关闭 Preferences', !(await dialog.isVisible().catch(() => false)));
 
-// ---- 7. header ⚙ 打开（§1b:标题已删,Preferences 挂 header 右端 ⚙） ----
+// ---- 7. 侧栏偏好设置按钮打开（Workspace 重构:⚙ 随侧栏工具区） ----
 await page.locator('.prefs-btn').click();
-ok('header ⚙ 打开 Preferences', await dialog.isVisible());
+ok('侧栏偏好设置按钮打开 Preferences', await dialog.isVisible());
 
 await browser.close();
 console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);

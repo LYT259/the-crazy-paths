@@ -22,24 +22,24 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click();
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 
 // AI 侧栏（2026-08-30 重做:首页=对话列表;进对话才见 composer;自绘下拉替代原生 select）
-await page.getByRole('button', { name: '路径编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
 await page.locator('.editor-bar').waitFor();
-await page.locator('header .ai-open-btn').click();
+await page.locator('.workspace-sidebar .sidebar-tool').first().click(); // 智能体入口已迁侧栏工具区
 await page.locator('.ai-panel').waitFor();
 ok('AI 侧栏打开(并排非遮罩)', (await page.locator('.ai-overlay').count()) === 0);
-ok('首页=对话列表', (await page.locator('.ai-threads').count()) === 1 && (await page.locator('.ai-threads-new').count()) === 1);
-await page.locator('.ai-threads-new').click();
+ok('首页=对话列表', (await page.locator('.ai-threads').count()) === 1);
+await page.locator('.ai-panel-head .ai-head-ghost', { hasText: '新对话' }).click(); // 新对话按钮在头部(v4)
 await page.locator('.ai-composer').waitFor();
 ok('进入聊天(composer 可见)', true);
 ok('composer 输入行无散落下拉框', (await page.locator('.ai-input-row select').count()) === 0);
 ok('面板无 ⚙ 设置入口(AI 设置统一在 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0 && (await page.locator('.ai-panel .ai-config').count()) === 0);
 const aiCtl = page.locator('.ai-composer-controls .ai-ctl');
-ok('composer 下沿三控件（模型/权限/思考）', (await aiCtl.count()) === 3);
+ok('composer 下沿控件（模型/权限下拉+思考两态 toggle）', (await aiCtl.count()) === 2 && (await page.locator('.ai-effort-toggle').count()) === 1, `ctls=${await aiCtl.count()}`);
 const permVal = (await aiCtl.nth(1).textContent())?.trim();
 ok('权限默认自动', permVal === '自动', permVal);
 ok('输入框存在', (await page.locator('.ai-input-row input').count()) === 1);
@@ -61,7 +61,7 @@ ok('无密钥友好提示', /密钥|key/i.test(aiMsg ?? ''), aiMsg);
 // 关面板 → 重开:对话列表保留,点入历史仍在（§4d）
 await page.locator('.ai-panel-head button', { hasText: '✕' }).click();
 ok('面板关闭', (await page.locator('.ai-panel').count()) === 0);
-await page.locator('header .ai-open-btn').click();
+await page.locator('.workspace-sidebar .sidebar-tool').first().click();
 await page.locator('.ai-panel').waitFor();
 ok('重开回到列表且对话保留', (await page.locator('.ai-thread-row').count()) >= 1);
 await page.locator('.ai-thread-row').first().click();
@@ -70,9 +70,8 @@ await page.getByRole('button', { name: /新对话/ }).click();
 ok('新对话清空', (await page.locator('.ai-msg').count()) === 0);
 await page.locator('.ai-panel-head button', { hasText: '✕' }).click();
 
-// 名牌回归（退出编辑后回演出视图——机器坞在编辑器外不渲染画布）
-await page.getByRole('button', { name: '退出编辑' }).click();
-await page.getByRole('button', { name: '演出', exact: true }).click();
+// 名牌回归（退出编辑=侧栏切回现场演控——机器坞在编辑器外不渲染画布）
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click();
 await page.getByRole('button', { name: '2D' }).click(); // 默认 3D,名牌在 2D 视图
 await page.waitForTimeout(400);
 ok('名牌仍在线', (await page.locator('.np-check').filter({ hasText: '✓' }).count()) === 6);

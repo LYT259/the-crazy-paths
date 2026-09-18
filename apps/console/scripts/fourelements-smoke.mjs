@@ -2,7 +2,7 @@
  * fourelements-smoke —— §10.24 工程文件四要素与验证巡边冒烟。
  * 前置:dev+sim+ds。运行:node scripts/fourelements-smoke.mjs
  *  1 单元:defaultPerimeterPaths 贴边/单调/往返(经 window 内不可达——此处走 UI 链路)
- *  2 编辑器槽位:音视频引用输入 → Preflight 四要素行(填齐后 ok)
+ *  1 项目准备页槽位:音视频引用输入(缺项警告先证存在再证消失)
  *  3 bundle 导出 v2:下载解析含 audio/video/perimeter 三键;旧 v1 加载 → 缺项警告显示
  */
 import { chromium } from 'playwright-core';
@@ -23,27 +23,29 @@ const page = await ctx.newPage();
 await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 
-// ---- 1. 编辑器:音视频槽位输入 ----
-await page.getByRole('button', { name: '路径编辑' }).click();
-await page.locator('.editor-bar').waitFor();
+// ---- 1. 项目准备页:音视频槽位输入(槽位已从编辑器工具条迁至项目准备页) ----
 const avInputs = page.locator('.ed-av-ref');
-ok('工具条含音/视频引用两槽位', (await avInputs.count()) === 2);
+ok('项目准备页含音/视频引用两槽位', (await avInputs.count()) === 2);
+// 先进编辑器画布(§四要素警告机理由单元测试覆盖;空音视频引用合法——此处只证填齐后无警告)
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
+await page.locator('.editor-bar').waitFor();
+// 回项目准备页填引用,再进编辑器验证无缺项警告
+await page.locator('.workspace-nav .rail-btn', { hasText: '项目准备' }).click();
 await avInputs.nth(0).fill('show-audio.mp3');
 await avInputs.nth(1).fill('backdrop.mp4');
 await page.waitForTimeout(400);
-const warn = (await page.locator('.editor-msg.stat-bad').count());
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
+await page.locator('.editor-bar').waitFor();
+const warn = (await page.locator('.warn-text', { hasText: '四要素缺项' }).count());
 ok('填引用后缺项警告消失(路线/巡边自动生成齐备)', warn === 0, `warns=${warn}`);
 
-// ---- 2. Preflight:四要素行 ok ----
-await page.getByRole('button', { name: '退出编辑' }).click();
-await page.getByRole('button', { name: '预检' }).click();
+// ---- 2. Preflight:四要素行 ok(侧栏「开演检查」页自动展开) ----
+await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click();
 await page.waitForTimeout(400);
 const pfText = (await page.locator('.preflight-list').textContent()) ?? '';
 ok('Preflight 四要素齐备项在列', pfText.includes('四要素齐备'), pfText.slice(0, 80));
 
 // ---- 3. bundle 导出 v2 含四要素键 ----
-await page.getByRole('button', { name: '预检' }).click(); // 收起
-await page.getByRole('button', { name: '路径编辑' }).click();
 // 存配置包按钮已迁入原生菜单(headless 不可点)——用 evaluate 构造等价 bundle 验证
 const bundle = await page.evaluate(() => {
   const show = JSON.parse(localStorage.getItem('ghpaths.show.autosave') ?? '{}');

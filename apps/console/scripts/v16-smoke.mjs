@@ -22,10 +22,11 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click();
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
-await page.getByRole('button', { name: '演出', exact: true }).click();
+// Workspace 重构(1d2cc0f):侧栏六页导航——演出视图=「现场演控」;作用域定位避免子串撞名
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click();
 
 // ---- 1. 机器人名牌:✓ + 01~06 ----
 await page.getByRole('button', { name: '2D' }).click(); // 默认 3D(§3a),名牌在 2D
@@ -36,7 +37,7 @@ ok(`名牌 ✓ ${checks.filter((c) => c === '✓').length}/6 在线`, checks.fil
 ok(`名牌名字 ${names.slice(0, 3).join(',')}…`, names.length === 6 && names[0] === '01' && names[5] === '06');
 
 // ---- 2. 路径导出:编辑器三按钮 + 下载捕获 ----
-await page.getByRole('button', { name: '路径编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
 await page.locator('.editor-bar').waitFor();
 // Choreo 导出按钮已迁入原生菜单(2026-09-06 菜单栏迁移)——headless 不可点,
 // 改验证导出函数经页面模块可达(动态 import 路径导出模块)
@@ -49,16 +50,17 @@ const pathExportOk = await page.evaluate(async () => {
 ok('路径导出模块可达(菜单接管导出)', pathExportOk === true);
 
 // ---- 3. 智能体（2026-09-05:AI 设置统一收进 Preferences;面板只留聊天） ----
-await page.locator('header .ai-open-btn').click();
+await page.locator('.workspace-sidebar .sidebar-tool').first().click(); // 智能体入口已迁侧栏工具区
 await page.locator('.ai-threads').waitFor();
 ok('智能体面板打开', (await page.locator('.ai-panel-head').count()) === 1);
 ok('面板无 ⚙ 独立设置入口(已收进 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0);
 await page.keyboard.press('Escape');
 await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
-await page.locator('.prefs-card').first().waitFor();
-await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().click();
+await page.locator('.settings-window').waitFor(); // 偏好设置=分类窗口(general/field/safety/ai/updates)
+await page.locator('.settings-nav-item', { hasText: 'AI 助手' }).click();
+await page.locator('.settings-ai .ai-ctl').first().click();
 await page.locator('.ai-menu button', { hasText: 'DeepSeek' }).click();
-const provLabel = (await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().textContent())?.trim();
+const provLabel = (await page.locator('.settings-ai .ai-ctl-val').first().textContent())?.trim();
 ok('Preferences 内供应商切换', (provLabel ?? '').includes('DeepSeek'), provLabel);
 await page.locator('.ai-key-field input').fill('sk-test-key');
 ok('密钥输入', true);
@@ -67,7 +69,7 @@ await page.keyboard.press('Escape');
 // ---- 4. 编辑器画布不显示机器人名牌(设计正确:编辑器显示路径不显示实时位姿) ----
 // 名牌只出现在主画布/回放/3D——编辑器画布是编排视图
 ok('编辑器无名牌(设计正确)', (await page.locator('.robot-nameplate').count()) === 0);
-await page.getByRole('button', { name: '退出编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click(); // 退出编辑=侧栏切页
 
 await browser.close();
 console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);

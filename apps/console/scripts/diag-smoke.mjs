@@ -29,13 +29,14 @@ const page = await ctx.newPage();
 await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // 连机队 + 开演 3 秒形成日志
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click();
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
-await page.getByRole('button', { name: '演出', exact: true }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click();
 await page.getByRole('button', { name: '启动演出' }).click();
 await page.waitForTimeout(3000);
 await page.getByRole('button', { name: '结束演出' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '录制与回放' }).click(); // 导出区已迁录制与回放页
 await page.getByRole('button', { name: '导出日志' }).waitFor({ timeout: 3000 });
 
 // 入口在位 + 弹窗
@@ -53,7 +54,7 @@ ok('zip 已下载', true);
 
 // 解包验证(store zip,unzip 可解)
 try {
-  execSync(`cd ${OUT} && unzip -q diag.zip -d unpacked`);
+  execSync(`cd ${OUT} && (unzip -q diag.zip -d unpacked 2>/dev/null || python3 -m zipfile -e diag.zip unpacked/)`);
   const ls = execSync(`ls ${OUT}/unpacked`).toString().trim().split('\n');
   for (const want of ['manifest.md', 'show-log.jsonl', 'show-bundle.json', 'links.json', 'alarms.txt']) {
     ok(`包内含 ${want}`, ls.includes(want), ls.join(','));
