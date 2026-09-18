@@ -50,7 +50,7 @@ During development there is also `sim/fake-robot` (plus `sim/aggregator`, an AS 
 | Tauri shell | `apps/console/src-tauri` | Desktop window + sidecar process management + dialog/fs/shell/updater/store plugins | GHPaths.app + DMG + in-app update (ADR-0007) |
 | Simulated robot | `sim/fake-robot` | Hardware-free loop (NT4 server + DS endpoint + mech telemetry + battery drain + hardware profile) | CLI |
 | AS aggregation forwarder | `sim/aggregator` | Forwards the 6 robots' /ghpaths/ prefixes into a single NT4 server (:15810) — one AdvantageScope instance watches the whole field | CLI |
-| Robot code | `robot/` | roboRIO WPILib 2026: permission chain / clock / fence + ShowTrajectory (anchor-exact, limit-clamped trajectories, ADR-0009) + KinematicDrive + HardwareReporter (§10.15 RIO model/image reporting) | NT topics of show-protocol |
+| Robot code | `robot/` | roboRIO WPILib 2026: permission chain / clock / fence + ShowTrajectory (anchor-exact, limit-clamped trajectories, ADR-0026) + KinematicDrive + HardwareReporter (§10.15 RIO model/image reporting) | NT topics of show-protocol |
 
 > **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/six unit groups/robot gradle/**sixteen GUI smoke suites, 154 checkpoints**/~3 min) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
 
@@ -134,9 +134,24 @@ npm run release -- 0.1.1   # build + sign + latest.json + SHA256SUMS → dist/re
 | 0006 | Visualization & telemetry subsystem |
 | 0007 v2 | Free distribution (three channels + in-app update) |
 | 0008 | 3-language i18n + field maps |
-| 0009 | Write our own robot trajectory layer (anchor-trapezoid) |
+| 0009 | Feature-parity triage across AdvantageScope / Choreo / PathPlanner (report §九) |
 | 0010~0012 | Three batches of show-ops features + admission rules |
 | 0013 | External path import (GHPathBlender core integration) |
 | 0014 | Multi-device shows / AV cue points / hardware-free simulation |
 | 0015 | ChatGPT-style auto-update |
 | 0016 | Systemcore trigger-based track + hardware profile |
+| 0017 | License — Apache-2.0 for our own code |
+| 0018 | Path/robot identity labels, Choreo & PathPlanner export, in-app AI agent, live multi-device sync |
+| 0019 | AI harness references (Codex / DSH) — skeleton borrowed, binaries not embedded |
+| 0020 | Light/dark dual themes with a three-state setting |
+| 0021 | Zero Chrome dependency at runtime |
+| 0022 | Dark palette rework — neutral greys |
+| 0023 | First-enable safety ladder, diagnostic bundle, segment rerun |
+| 0024 | Show-file four elements and the pre-show perimeter check |
+| 0026 | Write our own robot trajectory layer (anchor-trapezoid) — renumbered from a 0009 collision |
+
+> **Numbering notes.** ADR-0009 was issued twice on parallel sessions (feature-parity triage 2026-08-21
+> and the robot trajectory layer 2026-08-23); per the ADR discipline the first-merged one keeps the
+> number and the later one is now **ADR-0026**. **ADR-0025** (Linux packaging / headless recipe) lives on
+> the `feat/linux-stable-adapt` branch of the Linux dev machine and has not been merged here — the number
+> stays reserved. Next free number: **0027**.

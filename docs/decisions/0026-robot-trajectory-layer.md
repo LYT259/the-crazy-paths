@@ -1,8 +1,14 @@
-[简体中文](./0009-robot-trajectory-layer.zh-CN.md) | **English**
+[简体中文](./0026-robot-trajectory-layer.zh-CN.md) | **English**
 
-# ADR-0009: Hand-written robot trajectory layer (anchor-exact trapezoid planning), not PathPlannerLib generation
+# ADR-0026: Hand-written robot trajectory layer (anchor-exact trapezoid planning), not PathPlannerLib generation
 
 Date: 2026-08-23 · Status: Accepted
+
+> **Numbering note (2026-09-18)**: this ADR originally shipped as ADR-0009 and collided with
+> *ADR-0009: Feature-parity triage* (2026-08-21, merged into `beta` first — it keeps 0009).
+> Per the ADR numbering discipline in AGENTS.md, the later one is renumbered here to 0026
+> (0025 is reserved by the Linux platform branch). Decision content is unchanged; cross-references
+> in `docs/architecture.md` were updated in the same commit.
 
 ## Background
 
