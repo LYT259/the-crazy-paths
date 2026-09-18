@@ -540,8 +540,11 @@ export function AiPanel({ ctx, onClose }: {
   );
 
   /** 新建对话——回列表页(不直接进聊天,用户点列表进入) */
+  /** 新对话:建空线程并进入(composer 可输入;首条消息起标题)——旧实现只回列表,普通新会话无入口 */
   function startChat(): void {
-    setActiveId(null);
+    const t: Thread = { id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: S.aiNewChat, updatedAt: Date.now(), msgs: [] };
+    setThreads((ts) => [t, ...ts].slice(0, THREADS_MAX));
+    setActiveId(t.id);
     setInput('');
     setPendingCall(null);
   }
