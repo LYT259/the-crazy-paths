@@ -56,10 +56,11 @@ ok('智能体面板打开', (await page.locator('.ai-panel-head').count()) === 1
 ok('面板无 ⚙ 独立设置入口(已收进 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0);
 await page.keyboard.press('Escape');
 await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
-await page.locator('.prefs-card').first().waitFor();
-await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().click();
+await page.locator('.settings-window').waitFor(); // 偏好设置=分类窗口(general/field/safety/ai/updates)
+await page.locator('.settings-nav-item', { hasText: 'AI 助手' }).click();
+await page.locator('.settings-ai .ai-ctl').first().click();
 await page.locator('.ai-menu button', { hasText: 'DeepSeek' }).click();
-const provLabel = (await page.locator('.prefs-card .ai-cfg-sec .ai-ctl').first().textContent())?.trim();
+const provLabel = (await page.locator('.settings-ai .ai-ctl-val').first().textContent())?.trim();
 ok('Preferences 内供应商切换', (provLabel ?? '').includes('DeepSeek'), provLabel);
 await page.locator('.ai-key-field input').fill('sk-test-key');
 ok('密钥输入', true);

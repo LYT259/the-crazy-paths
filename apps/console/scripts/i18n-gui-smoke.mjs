@@ -28,19 +28,19 @@ ok('跟随系统:en-US 环境默认英文', lang === 'Robots', `lang="${lang}"`)
 
 // ---- 2. ⌘, 打开 Preferences ----
 await page.keyboard.press('Meta+,');
-const dialog = page.locator('.prefs-card');
+const dialog = page.locator('.settings-window'); // 偏好设置=分类窗口(Workspace/设置重构后)
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
 ok('⌘, 打开 Preferences', await dialog.isVisible());
-let prefTitle = await dialog.locator('h2').textContent();
+let prefTitle = await dialog.locator('.settings-titlebar h2').textContent();
 ok('Preferences 标题随语言(英文)', prefTitle === 'Settings', `title="${prefTitle}"`);
 
 // ---- 3. 切简体:立即生效 ----
-await dialog.getByRole('radio', { name: '简体中文' }).click();
+await dialog.locator('.settings-choice', { hasText: '简体中文' }).click();
 lang = await agentText();
 ok('切简体:机器按钮即时切换', lang === '机器', `lang="${lang}"`);
 
 // ---- 4. 切繁体（弹窗仍开着——⌘, 是切换语义,勿重复按） ----
-await dialog.getByRole('radio', { name: '繁體中文' }).click();
+await dialog.locator('.settings-choice', { hasText: '繁體中文' }).click();
 lang = await agentText();
 // §1d:机器坞在侧栏「机器」页里——先关弹窗(遮罩挡侧栏),进视图再断言文案
 await page.keyboard.press('Escape');
@@ -61,7 +61,7 @@ ok('持久化:reload 后仍繁体', lang === '機器', `lang="${lang}"`);
 // （reload 后界面仍是繁体——选项文案也是繁体,故按位置取第一项 = 跟随系统）
 await page.keyboard.press('Meta+,');
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
-await dialog.locator('.prefs-options button').first().click();
+await dialog.locator('.settings-choice').first().click(); // reload 后回到通用分节,第一项=跟随系统
 lang = await agentText();
 ok('恢复跟随系统:回到英文(en-US 环境)', lang === 'Start Show', `lang="${lang}"`);
 await page.keyboard.press('Escape');
