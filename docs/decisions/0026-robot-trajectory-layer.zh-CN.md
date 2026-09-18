@@ -1,8 +1,12 @@
-**简体中文** | [English](./0009-robot-trajectory-layer.md)
+**简体中文** | [English](./0026-robot-trajectory-layer.md)
 
-# ADR-0009：机器人轨迹层自写（锚点梯形规划），不用 PathPlannerLib 生成
+# ADR-0026：机器人轨迹层自写（锚点梯形规划），不用 PathPlannerLib 生成
 
 日期：2026-08-23 · 状态：已接受
+
+> **编号说明（2026-09-18）**：本 ADR 原编号 ADR-0009，与同日入账的《ADR-0009：三工具功能对标甄别》
+> （2026-08-21，先合入 beta，保留 0009）撞号。按 AGENTS.md 的 ADR 编号纪律，后者保号、本条重编为 0026
+> （0025 由 Linux 平台分支预留）。决策正文未改；`docs/architecture.zh-CN.md` 的交叉引用同一提交内更新。
 
 ## 背景
 

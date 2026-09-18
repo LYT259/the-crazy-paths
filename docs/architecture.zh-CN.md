@@ -45,7 +45,7 @@
 | Tauri 壳 | `apps/console/src-tauri` | 桌面窗口 + sidecar 进程管理 + dialog/fs/shell/updater/store 插件 | GHPaths.app + DMG + 应用内更新（ADR-0007） |
 | 模拟机器人 | `sim/fake-robot` | 无硬件回路（NT4 服务端 + DS 端点 + 机构遥测 + 电池耗电 + 硬件画像） | CLI |
 | AS 聚合转发 | `sim/aggregator` | 6 机 /ghpaths/ 前缀转发到单一 NT4 服务端（:15810）——AdvantageScope 一个实例看全场 | CLI |
-| 机器人代码 | `robot/` | roboRIO WPILib 2026：许可链/时钟/围栏 + ShowTrajectory（锚点精确限幅轨迹,ADR-0009）+ KinematicDrive + HardwareReporter（§10.15 RIO 型号/镜像上报） | show-protocol 的 NT topics |
+| 机器人代码 | `robot/` | roboRIO WPILib 2026：许可链/时钟/围栏 + ShowTrajectory（锚点精确限幅轨迹,ADR-0026）+ KinematicDrive + HardwareReporter（§10.15 RIO 型号/镜像上报） | show-protocol 的 NT topics |
 
 > **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/六组单元/robot gradle/**十六套 GUI 冒烟 154 检查点**/~3min）——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
 
@@ -129,9 +129,22 @@ npm run release -- 0.1.1   # 构建+签名+latest.json+SHA256SUMS → dist/relea
 | 0006 | 可视化与遥测子系统 |
 | 0007 v2 | 免费分发（三渠道+应用内更新） |
 | 0008 | i18n 三语言 + 场地地图 |
-| 0009 | 机器人轨迹层自写（锚点梯形） |
+| 0009 | 三工具功能对标甄别（AdvantageScope / Choreo / PathPlanner,报告 §九） |
 | 0010~0012 | 演出运营功能三批 + 准入规矩 |
 | 0013 | 外部路径导入（GHPathBlender core 接入） |
 | 0014 | 多设备演出 / 音视频卡点 / 无硬件模拟 |
 | 0015 | ChatGPT 式自动更新 |
 | 0016 | Systemcore 触发式轨道 + 硬件画像 |
+| 0017 | 许可证——自有代码 Apache-2.0 |
+| 0018 | 路径/机器标识、Choreo 与 PathPlanner 导出、应用内 AI 助手、多设备实时同步 |
+| 0019 | AI harness 参照（Codex / DSH）——借骨架不嵌本体 |
+| 0020 | 浅色/深色双主题（三态设置） |
+| 0021 | 运行时零 Chrome 依赖 |
+| 0022 | 深色调色板重做——中性灰阶 |
+| 0023 | 首使能安全阶梯、诊断包导出、片段重跑 |
+| 0024 | 演出工程文件四要素与验证巡边 |
+| 0026 | 机器人轨迹层自写（锚点梯形）——原 0009 撞号重编 |
+
+> **编号说明。** ADR-0009 曾由并行会话开出两份（2026-08-21 三工具对标甄别、2026-08-23 机器人轨迹层）；
+> 按 ADR 编号纪律，先合入 beta 者保号，后者自本版起为 **ADR-0026**。**ADR-0025**（Linux 打包 / 无头配方）
+> 在 Linux 开发机的 `feat/linux-stable-adapt` 分支上、尚未并入本仓库——该号保留不占用。下一个可用号：**0027**。
