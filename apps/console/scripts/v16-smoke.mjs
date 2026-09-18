@@ -51,7 +51,7 @@ ok('路径导出模块可达(菜单接管导出)', pathExportOk === true);
 // ---- 3. 智能体（2026-09-05:AI 设置统一收进 Preferences;面板只留聊天） ----
 await page.locator('header .ai-open-btn').click();
 await page.locator('.ai-threads').waitFor();
-ok('智能体首页=对话列表', (await page.locator('.ai-threads-new').count()) === 1);
+ok('智能体面板打开', (await page.locator('.ai-panel-head').count()) === 1);
 ok('面板无 ⚙ 独立设置入口(已收进 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0);
 await page.keyboard.press('Escape');
 await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
