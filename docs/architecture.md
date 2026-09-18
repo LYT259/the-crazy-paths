@@ -148,10 +148,13 @@ npm run release -- 0.1.1   # build + sign + latest.json + SHA256SUMS → dist/re
 | 0022 | Dark palette rework — neutral greys |
 | 0023 | First-enable safety ladder, diagnostic bundle, segment rerun |
 | 0024 | Show-file four elements and the pre-show perimeter check |
+| 0025 | Linux distribution — .deb + AppImage, offline-capable packaging chain |
 | 0026 | Write our own robot trajectory layer (anchor-trapezoid) — renumbered from a 0009 collision |
 
 > **Numbering notes.** ADR-0009 was issued twice on parallel sessions (feature-parity triage 2026-08-21
 > and the robot trajectory layer 2026-08-23); per the ADR discipline the first-merged one keeps the
-> number and the later one is now **ADR-0026**. **ADR-0025** (Linux packaging / headless recipe) lives on
-> the `feat/linux-stable-adapt` branch of the Linux dev machine and has not been merged here — the number
-> stays reserved. Next free number: **0027**.
+> number and the later one is now **ADR-0026**. **ADR-0025** and `docs/linux/setup.md` were written on the
+> Linux dev machine's `feat/linux-stable-adapt` branch and ported into this repository on 2026-09-18 — they
+> exist there in Chinese only, so the English variants are still owed under the repo-wide bilingual pass.
+> That branch still carries the pre-renumber duplicate `0009-robot-trajectory-layer`; when the branches next
+> merge, keep ADR-0026 here and drop theirs. Next free number: **0027**.
