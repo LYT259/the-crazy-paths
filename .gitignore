@@ -23,11 +23,18 @@ apps/console/src-tauri/binaries/
 .tauri/*
 !.tauri/ghpaths-updater.key.pub
 
-# 私有文档——公开仓库永久不入库（本地保留,版本史在 Downloads/GHPaths-archive;2026-08-30 分家）
+# 私有文档——公开仓库永久不入库（本地保留,版本史在 .private-history/ bundle;2026-08-30 分家）
 engineering-log/
+# 项目蓝图（2026-09-18 修:原名《可行性研究报告》改名为《项目蓝图》后,下方旧通配不再命中,
+# 私有蓝图一度变成"可被 git add -A 提交"状态——三种历史名一律显式挡住,严禁 add -f）
+GHPaths_项目蓝图.md
 GHPaths_蓝图*.md
+GHPaths_可行性研究报告*.md
 docs/github-unfreeze-plan.md
 *.key
+
+# 会话产物（设计稿/检查结果等,非源码;需要时显式 git add -f 并另行决策是否入库）
+output/
 
 # 私有历史封存（旧仓库全量 bundle + 未并入分支补丁;2026-08-30 迁入,旧文件夹已删）
 .private-history/
