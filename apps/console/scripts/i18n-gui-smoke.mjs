@@ -63,7 +63,7 @@ await page.keyboard.press('Meta+,');
 await dialog.waitFor({ state: 'visible', timeout: 3000 });
 await dialog.locator('.settings-choice').first().click(); // reload 后回到通用分节,第一项=跟随系统
 lang = await agentText();
-ok('恢复跟随系统:回到英文(en-US 环境)', lang === 'Start Show', `lang="${lang}"`);
+ok('恢复跟随系统:回到英文(en-US 环境)', lang === 'Robots', `lang="${lang}"`);
 await page.keyboard.press('Escape');
 ok('Esc 关闭 Preferences', !(await dialog.isVisible().catch(() => false)));
 

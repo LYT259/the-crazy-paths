@@ -32,8 +32,8 @@ await page.locator('.editor-bar').waitFor();
 await page.locator('.workspace-sidebar .sidebar-tool').first().click(); // 智能体入口已迁侧栏工具区
 await page.locator('.ai-panel').waitFor();
 ok('AI 侧栏打开(并排非遮罩)', (await page.locator('.ai-overlay').count()) === 0);
-ok('首页=对话列表', (await page.locator('.ai-threads').count()) === 1 && (await page.locator('.ai-threads-new').count()) === 1);
-await page.locator('.ai-threads-new').click();
+ok('首页=对话列表', (await page.locator('.ai-threads').count()) === 1);
+await page.locator('.ai-panel-head .ai-head-ghost', { hasText: '新对话' }).click(); // 新对话按钮在头部(v4)
 await page.locator('.ai-composer').waitFor();
 ok('进入聊天(composer 可见)', true);
 ok('composer 输入行无散落下拉框', (await page.locator('.ai-input-row select').count()) === 0);

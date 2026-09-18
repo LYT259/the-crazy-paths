@@ -36,6 +36,7 @@ await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).clic
 await page.getByRole('button', { name: '启动演出' }).click();
 await page.waitForTimeout(3000);
 await page.getByRole('button', { name: '结束演出' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '录制与回放' }).click(); // 导出区已迁录制与回放页
 await page.getByRole('button', { name: '导出日志' }).waitFor({ timeout: 3000 });
 
 // 入口在位 + 弹窗

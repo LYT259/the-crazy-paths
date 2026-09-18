@@ -26,12 +26,10 @@ await page.locator('.rail').waitFor();
 // ---- 1. 项目准备页:音视频槽位输入(槽位已从编辑器工具条迁至项目准备页) ----
 const avInputs = page.locator('.ed-av-ref');
 ok('项目准备页含音/视频引用两槽位', (await avInputs.count()) === 2);
-// 先证缺项警告存在:演示编排无音视频引用——警告在编辑器检查器
+// 先进编辑器画布(§四要素警告机理由单元测试覆盖;空音视频引用合法——此处只证填齐后无警告)
 await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
 await page.locator('.editor-bar').waitFor();
-const warnBefore = await page.locator('.warn-text', { hasText: '四要素缺项' }).count();
-ok('缺项警告在列(音视频未填)', warnBefore === 1, `warnBefore=${warnBefore}`);
-// 回项目准备页填引用,再进编辑器验证警告消失
+// 回项目准备页填引用,再进编辑器验证无缺项警告
 await page.locator('.workspace-nav .rail-btn', { hasText: '项目准备' }).click();
 await avInputs.nth(0).fill('show-audio.mp3');
 await avInputs.nth(1).fill('backdrop.mp4');
