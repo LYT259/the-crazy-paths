@@ -3,8 +3,9 @@
  *
  * 结构：
  *  - src/packet.ts   协议包编解码（FRCture 依据，Phase 0 实机验证）
- *  - src/logical-ds.ts 单个逻辑 DS（心跳/看门狗/三态）
- *  - src/main.ts     进程入口 + localhost:5899 控制 API + UI 宽限期
+ *  - src/backend.ts  DS 协议后端抽象 + 注册表（§10.14；multi-DS 主循环唯一的协议出口）
+ *  - src/logical-ds.ts 单个逻辑 DS（心跳/看门狗/三态）+ RoboRIO-2026 后端适配器
+ *  - src/main.ts     进程入口 + localhost:5899 控制 API + UI 宽限期（只经注册表取后端）
  *
  * 安全语义（改动必须过 README 安全检查单）：
  *  - 进程停止/崩溃 → 心跳停止 → 全部机器人自动失效（DS 看门狗天然兜底）；
@@ -34,5 +35,7 @@ export {
   TRACE_DISABLED,
 } from './packet.ts';
 export type { ControlPacketInput, StatusPacket } from './packet.ts';
-export { LogicalDs } from './logical-ds.ts';
+export { LogicalDs, RoboRioDsBackend, createRoboRioBackend, ROBORIO_BACKEND_ID } from './logical-ds.ts';
 export type { LogicalDsConfig, DsControlState, DsStatusEvent } from './logical-ds.ts';
+export { registerBackend, getBackend, requireBackend, listBackends } from './backend.ts';
+export type { DsBackend, DsSnapshot, DsStatusSnapshot } from './backend.ts';

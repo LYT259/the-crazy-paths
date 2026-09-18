@@ -12,6 +12,16 @@ A homegrown multi-DS: one process runs 6 logical Driver Stations, each sending e
 - The protocol implementation references only facts from `docs/protocol/ds-protocol-2026.md` and FRCture / ds-rs (MIT/Apache-2.0);
   **Copying OpenDS code is forbidden** — a license red line, see CLAUDE.md.
 
+## Protocol backend abstraction (§10.14 / ADR-0016, wired 2026-09-18)
+
+`src/backend.ts` defines the `DsBackend` interface plus a registry; `src/main.ts` obtains its backend through
+`requireBackend(ROBORIO_BACKEND_ID)` and never touches `LogicalDs`, sockets or packet layout. A future Systemcore
+backend registers under its own id and the control API / grace-period watchdog / status broadcast stay untouched.
+
+Invariants of the roboRIO backend (`RoboRioDsBackend`): instances are created **once from the endpoint list** at
+construction; a command naming a team the backend does not own is refused with a warning — it never lazily spawns
+an un-started LogicalDs (an instance with no socket silently drops every packet, including e-stop).
+
 ## Real-robot addressing (--config, landed 2026-08-29)
 
 The default remains the sim topology (127.0.0.1 + port separation, regression baseline unchanged). Real-robot deployment uses a JSON config:
@@ -34,3 +44,6 @@ The default remains the sim topology (127.0.0.1 + port separation, regression ba
 2. Grace period after UI disconnect expires → all disabled? Grace period tunable but cannot be turned off?
 3. estop cannot be reset by any automatic logic; only explicit clearEstop?
 4. No reconnect/hot-swap optimization may skip or delay the heartbeat period?
+5. May any control command lazily create a "phantom" LogicalDs (a team outside the endpoint list, never `start()`ed → no socket → every packet, e-stop included, silently dropped)?
+   It must not: the backend routes by team, refuses unknown teams with a warning, and instances are fixed at construction.
+   — verified 2026-09-18 (`feat/ds-backend-wiring`: `enable`/`estop` for a team outside `--config` → warned + ignored; sim link/enable/watchdog/estop gates still green)

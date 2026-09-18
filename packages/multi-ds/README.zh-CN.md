@@ -12,6 +12,15 @@
 - 协议实现只引用 `docs/protocol/ds-protocol-2026.md` 的事实与 FRCture / ds-rs（MIT/Apache-2.0）；
   **禁止复制 OpenDS 代码**——许可证红线，见 CLAUDE.md。
 
+## 协议后端抽象（§10.14 / ADR-0016，2026-09-18 接线）
+
+`src/backend.ts` 定义 `DsBackend` 接口与注册表；`src/main.ts` 只经 `requireBackend(ROBORIO_BACKEND_ID)` 取后端，
+不再接触 `LogicalDs`、socket 或包格式。将来 Systemcore 后端以自己的 id 注册，控制 API、宽限期看门狗、状态广播一律不动。
+
+roboRIO 后端（`RoboRioDsBackend`）不变量：实例在构造期由端点清单一次性建好；
+指向不属于本后端的队号的指令，告警并拒绝——绝不懒创建未 `start()` 的实例
+（没有 socket 的实例会把每一个包静默丢掉，包括急停）。
+
 ## 真机编址（--config，2026-08-29 落地）
 
 默认仍是 sim 拓扑（127.0.0.1 + 端口区分，回归口径不变）。真机部署用 JSON 配置：
@@ -34,3 +43,6 @@
 2. UI 断连宽限期到，全部 disable？宽限期可调但不可关闭？
 3. estop 无法被任何自动逻辑复位，只允许显式 clearEstop？
 4. 任何重连/热切换优化都不会跳过或延迟心跳周期？
+5. 任何控制指令会不会懒创建"幽灵" LogicalDs（端点清单外的队号、从未 `start()` → 无 socket → 含急停在内的包被静默丢掉）？
+   不得如此：后端按队号路由，未知队号告警并拒绝，实例集合在构造期固定。
+   —— 2026-09-18 验证（`feat/ds-backend-wiring`：对 `--config` 外的队号发 enable/estop → 告警且忽略；sim 建链/使能/看门狗/急停四关仍全绿）
