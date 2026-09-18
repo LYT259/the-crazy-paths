@@ -3,7 +3,7 @@
  * 断开多-DS 后端面板不变红（在线掉为 warn/fail）——用停止 sim 的方式验证降级路径。
  * 前置：dev+sim+ds。运行：node scripts/preflight-smoke.mjs
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -11,7 +11,7 @@ const ok = (name, cond, detail = '') => {
   else { fail++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); localStorage.setItem('ghpaths.robots.active', '[9001,9002,9003,9004,9005,9006]'); });
 const page = await ctx.newPage();

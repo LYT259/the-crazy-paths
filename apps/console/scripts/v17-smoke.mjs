@@ -2,7 +2,7 @@
  * v1.17 冒烟:AI 面板(按钮/面板/审批分级/安全门) + 名牌 + 路径导出回归。
  * 前置:dev+sim。运行:node scripts/v17-smoke.mjs
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -13,7 +13,7 @@ const ok = (name, cond, detail = '') => {
 
 // 3a 后默认初始为空白编排——本用例依赖演示路径,经 autosave 注入恢复旧初始态
 const demoShowJson = readFileSync(new URL('./fixtures/demo-show.json', import.meta.url), 'utf8');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ viewport: { width: 1320, height: 900 } });
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); localStorage.setItem('ghpaths.robots.active', '[9001,9002,9003,9004,9005,9006]'); });
 await ctx.addInitScript((d) => localStorage.setItem('ghpaths.show.autosave', d), demoShowJson);

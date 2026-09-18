@@ -6,7 +6,7 @@
  *  3 解包验证:manifest/show-log/show-bundle/links/alarms 五件齐
  *  4 红线:密钥不入包(先在设置里放一个 sk- 测试密钥,包内容全局扫)
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 import { readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
@@ -21,7 +21,7 @@ const OUT = '/tmp/ghpaths-diag-test';
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ viewport: { width: 1320, height: 900 }, colorScheme: 'dark' });
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); localStorage.setItem('ghpaths.robots.active', '[9001,9002,9003,9004,9005,9006]'); localStorage.setItem('ghpaths.ai.key', 'sk-test-secret-key-1234567890abcdef'); });
 await ctx.addInitScript((d) => localStorage.setItem('ghpaths.show.autosave', d), demoShowJson);
