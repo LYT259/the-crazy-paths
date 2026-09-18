@@ -39,7 +39,7 @@ ok('进入聊天(composer 可见)', true);
 ok('composer 输入行无散落下拉框', (await page.locator('.ai-input-row select').count()) === 0);
 ok('面板无 ⚙ 设置入口(AI 设置统一在 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0 && (await page.locator('.ai-panel .ai-config').count()) === 0);
 const aiCtl = page.locator('.ai-composer-controls .ai-ctl');
-ok('composer 下沿三控件（模型/权限/思考）', (await aiCtl.count()) === 3);
+ok('composer 下沿控件（模型/权限下拉+思考两态 toggle）', (await aiCtl.count()) === 2 && (await page.locator('.ai-effort-toggle').count()) === 1, `ctls=${await aiCtl.count()}`);
 const permVal = (await aiCtl.nth(1).textContent())?.trim();
 ok('权限默认自动', permVal === '自动', permVal);
 ok('输入框存在', (await page.locator('.ai-input-row input').count()) === 1);
