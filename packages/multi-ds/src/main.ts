@@ -9,7 +9,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { WebSocketServer, WebSocket } from 'ws';
-import { LogicalDs, type DsStatusEvent } from './logical-ds.ts';
+import { createRoboRioBackend, ROBORIO_BACKEND_ID, type LogicalDsConfig } from './logical-ds.ts';
+import { requireBackend, type DsSnapshot } from './backend.ts';
 import {
   MULTI_DS_CONTROL_PORT,
   simTopology,
@@ -111,7 +112,7 @@ function parseArgs(argv: string[]): Options {
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   // 端点来源:--config(真机编址,Phase 0 落地) 或 sim 拓扑(默认,回归口径不变)
-  const endpoints: Array<Required<Omit<RobotEndpoint, 'statusPort'>> & { statusPort: number | null }> = opts.config
+  const endpoints: LogicalDsConfig[] = opts.config
     ? loadEndpoints(opts.config).map((r) => ({
         team: r.team,
         localAddress: r.localAddress,
@@ -132,21 +133,17 @@ async function main(): Promise<void> {
           statusPort: null as number | null,
         };
       });
-  const teams = endpoints.map((e) => e.team);
-
-  const dsByTeam = new Map<number, LogicalDs>();
-  const robotState = new Map<number, { linked: boolean; batteryVolts: number }>();
-
+  // §10.14 协议后端抽象：主循环只经注册表取后端——不认识 LogicalDs / socket / 包格式。
+  // Systemcore 触发后换的是这里的 id,控制 API、宽限期、状态广播一律不动。
+  createRoboRioBackend(endpoints);
+  const backend = requireBackend(ROBORIO_BACKEND_ID);
+  const teams = backend.teams;
+  await backend.start(); // 幂等:全部实例 bind 完成才开始发心跳
+  backend.onStatus((snap) => {
+    console.log(`[multi-ds] team ${snap.team}: 链路${snap.linked ? '在线' : '断开'} / ${snap.state}`);
+  });
   for (const ep of endpoints) {
-    const team = ep.team;
-    const ds = new LogicalDs(ep);
-    ds.on('status', (ev: DsStatusEvent) => {
-      robotState.set(ev.team, { linked: ev.linked, batteryVolts: ds.batteryVolts });
-    });
-    await ds.start();
-    dsByTeam.set(team, ds);
-    robotState.set(team, { linked: false, batteryVolts: 0 });
-    console.log(`  team ${team}: DS ${ep.localAddress}:${ep.controlPort} → robot ${ep.robotAddress}:${ep.robotPort}`);
+    console.log(`  team ${ep.team}: DS ${ep.localAddress}:${ep.controlPort} → robot ${ep.robotAddress}:${ep.robotPort}`);
   }
 
   // ---- 控制API（仅 localhost）----
@@ -174,9 +171,10 @@ async function main(): Promise<void> {
   let lastUiActivityMs = 0;
   let uiHasConnected = false;
 
-  const apply = (fn: (ds: LogicalDs) => void): void => {
-    for (const ds of dsByTeam.values()) fn(ds);
+  const eachTeam = (fn: (team: number) => void): void => {
+    for (const team of backend.teams) fn(team);
   };
+  const disableAll = (): void => eachTeam((team) => backend.setEnabled(team, false));
 
   wss.on('connection', (ws: WebSocket) => {
     uiHasConnected = true;
@@ -190,13 +188,13 @@ async function main(): Promise<void> {
         return;
       }
       switch (msg.type) {
-        case 'enable': dsByTeam.get(msg.team)?.enableAutonomous(); break;
-        case 'disable': dsByTeam.get(msg.team)?.disable(); break;
-        case 'estop': dsByTeam.get(msg.team)?.estop(); break;
-        case 'clearEstop': dsByTeam.get(msg.team)?.clearEstop(); break;
-        case 'enableAll': apply((ds) => ds.enableAutonomous()); break;
-        case 'disableAll': apply((ds) => ds.disable()); break;
-        case 'estopAll': apply((ds) => ds.estop()); break;
+        case 'enable': backend.setEnabled(msg.team, true); break;
+        case 'disable': backend.setEnabled(msg.team, false); break;
+        case 'estop': backend.estop(msg.team); break;
+        case 'clearEstop': backend.clearEstop(msg.team); break;
+        case 'enableAll': eachTeam((team) => backend.setEnabled(team, true)); break;
+        case 'disableAll': disableAll(); break;
+        case 'estopAll': eachTeam((team) => backend.estop(team)); break;
         case 'uiPing': break; // 只刷新活动时间
       }
     });
@@ -205,20 +203,19 @@ async function main(): Promise<void> {
   // UI 宽限期监控（ADR-0002：可调时长，不可关闭）
   setInterval(() => {
     if (uiHasConnected && performance.now() - lastUiActivityMs > opts.graceMs) {
-      apply((ds) => ds.disable());
+      disableAll();
     }
   }, 200);
 
   // 10Hz 状态广播
   setInterval(() => {
     const robots: MultiDsRobotStatus[] = teams.map((team) => {
-      const ds = dsByTeam.get(team)!;
-      const rs = robotState.get(team) ?? { linked: false, batteryVolts: 0 };
+      const snap: DsSnapshot = backend.snapshot(team) ?? { state: 'disabled', linked: false, batteryVolts: 0 };
       return {
         team,
-        state: ds.currentState,
-        linked: rs.linked,
-        batteryVolts: rs.batteryVolts,
+        state: snap.state,
+        linked: snap.linked,
+        batteryVolts: snap.batteryVolts,
       };
     });
     const payload = JSON.stringify({ type: 'status', robots });
@@ -227,12 +224,12 @@ async function main(): Promise<void> {
     }
   }, 100);
 
-  console.log(`multi-DS 就绪：${teams.length} 台，控制API ws://127.0.0.1:${MULTI_DS_CONTROL_PORT}（宽限期 ${opts.graceMs}ms）`);
+  console.log(`multi-DS 就绪：${teams.length} 台（后端 ${backend.id}/${backend.platform}），控制API ws://127.0.0.1:${MULTI_DS_CONTROL_PORT}（宽限期 ${opts.graceMs}ms）`);
 
   const shutdown = async (): Promise<void> => {
     console.log('multi-DS 关闭：全部 disable 后退出');
-    apply((ds) => ds.disable());
-    await Promise.all([...dsByTeam.values()].map((ds) => ds.stop()));
+    disableAll();
+    await backend.stop();
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown());

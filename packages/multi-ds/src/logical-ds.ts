@@ -14,6 +14,9 @@ import { EventEmitter } from 'node:events';
 import dgram from 'node:dgram';
 import dns from 'node:dns/promises';
 import { encodeControlPacket, decodeStatusPacket, type StatusPacket } from './packet.ts';
+import { registerBackend, type DsBackend, type DsControlState, type DsSnapshot, type DsStatusSnapshot } from './backend.ts';
+
+export type { DsBackend, DsControlState, DsSnapshot, DsStatusSnapshot } from './backend.ts';
 
 export interface LogicalDsConfig {
   team: number;
@@ -31,8 +34,6 @@ export interface LogicalDsConfig {
    */
   statusPort?: number | null;
 }
-
-export type DsControlState = 'disabled' | 'enabled' | 'estopped';
 
 export interface DsStatusEvent {
   team: number;
@@ -231,60 +232,96 @@ function closeSocket(sock: dgram.Socket | null): Promise<void> {
   });
 }
 
-/* ---- §10.14 协议后端抽象:LogicalDs → DsBackend 适配器 ---- */
-import type { DsBackend } from './backend.ts';
+/* ---- §10.14 协议后端抽象:LogicalDs → DsBackend 适配器（multi-DS 主循环唯一的协议出口） ---- */
 
+/** roboRIO-2026 后端 id（Systemcore 触发后另开新 id,主循环按 id 换后端） */
+export const ROBORIO_BACKEND_ID = 'roborio-2026';
+
+/**
+ * RoboRIO-2026 后端：把 N 个 LogicalDs 收在一个后端对象里。
+ *
+ * 实例集合在构造期由端点清单一次性确定——控制指令**绝不隐式新建实例**。
+ * （旧骨架的 getOrCreate 会造出从未 start() 的实例：socket 为空 → sendHeartbeat 静默 return,
+ *  急停/使能指令看似成功实则一个包都没发出去。安全路径上这种"沉默丢包"必须堵死。）
+ */
 export class RoboRioDsBackend implements DsBackend {
-  readonly id = 'roborio-2026';
+  readonly id = ROBORIO_BACKEND_ID;
   readonly platform = 'roborio' as const;
-  private readonly instances = new Map<number, LogicalDs>();
 
-  private readonly factory: (team: number) => LogicalDsConfig;
+  private readonly instances: Map<number, LogicalDs>;
+  private readonly listeners = new Set<(ev: DsStatusSnapshot) => void>();
+  private started = false;
 
-  constructor(factory: (team: number) => LogicalDsConfig) {
-    this.factory = factory;
+  constructor(configs: LogicalDsConfig[]) {
+    this.instances = new Map();
+    for (const config of configs) {
+      if (this.instances.has(config.team)) {
+        throw new Error(`DS 端点清单队号重复：${config.team}`);
+      }
+      const ds = new LogicalDs(config);
+      ds.on('status', (ev: DsStatusEvent) => {
+        const snap = { team: ev.team, state: ev.state, linked: ev.linked, batteryVolts: ds.batteryVolts };
+        for (const fn of this.listeners) fn(snap);
+      });
+      this.instances.set(config.team, ds);
+    }
+    if (this.instances.size === 0) throw new Error('DS 端点清单为空——至少需要一台机器人');
   }
 
-  private getOrCreate(team: number): LogicalDs {
-    let ds = this.instances.get(team);
-    if (!ds) {
-      ds = new LogicalDs(this.factory(team));
-      this.instances.set(team, ds);
-    }
-    return ds;
+  get teams(): number[] {
+    return [...this.instances.keys()];
   }
 
-  async start(team?: number): Promise<void> {
-    if (team !== undefined) {
-      await this.getOrCreate(team).start();
-      return;
-    }
+  async start(): Promise<void> {
+    if (this.started) return; // 幂等：绝不重复 bind 端口
     for (const ds of this.instances.values()) await ds.start();
+    this.started = true;
   }
 
   async stop(): Promise<void> {
     for (const ds of this.instances.values()) await ds.stop();
-    this.instances.clear();
+    this.started = false;
+  }
+
+  /** 指令路由:队号不归本后端管 → 显式告警并忽略（不建实例、不静默） */
+  private route(team: number, op: string): LogicalDs | null {
+    const ds = this.instances.get(team);
+    if (!ds) {
+      console.warn(`[multi-ds] ${this.id} 后端不持有队号 ${team},忽略 ${op}（检查端点清单/--config）`);
+      return null;
+    }
+    return ds;
   }
 
   setEnabled(team: number, enabled: boolean): void {
-    const ds = this.getOrCreate(team);
+    const ds = this.route(team, enabled ? 'enable' : 'disable');
+    if (!ds) return;
     if (enabled) ds.enableAutonomous();
     else ds.disable();
   }
 
   estop(team: number): void {
-    this.getOrCreate(team).estop();
+    this.route(team, 'estop')?.estop();
   }
 
   clearEstop(team: number): void {
-    this.getOrCreate(team).clearEstop();
+    this.route(team, 'clearEstop')?.clearEstop();
   }
 
-  getStatus(team: number): { linked: boolean; enabled: boolean; estopped: boolean } | null {
+  snapshot(team: number): DsSnapshot | null {
     const ds = this.instances.get(team);
     if (!ds) return null;
-    const state = ds.currentState;
-    return { linked: ds.isLinked, enabled: state === 'enabled', estopped: state === 'estopped' };
+    return { state: ds.currentState, linked: ds.isLinked, batteryVolts: ds.batteryVolts };
   }
+
+  onStatus(listener: (ev: DsStatusSnapshot) => void): void {
+    this.listeners.add(listener);
+  }
+}
+
+/** 创建并注册 roboRIO 后端（注册表 = 主循环取后端的唯一入口） */
+export function createRoboRioBackend(configs: LogicalDsConfig[]): DsBackend {
+  const backend = new RoboRioDsBackend(configs);
+  registerBackend(backend);
+  return backend;
 }
