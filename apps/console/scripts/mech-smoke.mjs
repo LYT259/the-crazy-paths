@@ -2,7 +2,7 @@
  * 机构遥测全链冒烟：sim 发布 → nt-link 订阅 → 图表渲染 → 录制入库 → 导出含 mech 行。
  * 前置：dev+sim+ds。运行：node scripts/mech-smoke.mjs
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -11,7 +11,7 @@ const ok = (name, cond, detail = '') => {
   else { fail++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); });
 const page = await ctx.newPage();

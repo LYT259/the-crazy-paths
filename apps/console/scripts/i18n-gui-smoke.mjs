@@ -4,7 +4,7 @@
  *       localStorage 持久化（reload 保持）→ 跟随系统恢复 → Esc 关闭。
  * 运行：node scripts/i18n-gui-smoke.mjs（需 dev server 在 5173）
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 
 const BASE = 'http://localhost:5173/';
 let pass = 0, fail = 0;
@@ -13,7 +13,7 @@ const ok = (name, cond, detail = '') => {
   else { fail++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ locale: 'en-US' }); // 模拟英文系统 → 默认应 en-US
 await ctx.addInitScript(() => localStorage.setItem('ghpaths.firstrun.v1', 'done')); // 首启向导不干扰
 const page = await ctx.newPage();

@@ -4,7 +4,7 @@
  *      导入 PNG 底图（真实上传）→ 尺寸表单 → 底图渲染 → reload 持久化 → 恢复默认。
  * 前置：dev(5173) 已起（sim/ds 非必需——场地功能不依赖机器人在线）。
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -87,7 +87,7 @@ const pkgPath = OUT + '/package-fixture.json';
 writeFileSync(pkgPath, pkgJson);
 
 /* ---- 跑 ---- */
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ acceptDownloads: true });
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); });
 const page = await ctx.newPage();

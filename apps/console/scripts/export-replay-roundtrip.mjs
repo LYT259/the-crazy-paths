@@ -5,7 +5,7 @@
  * 运行前置：dev(5173) + npm run sim + npm run ds 均已启动。
  * 运行：node scripts/export-replay-roundtrip.mjs
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
 
 const BASE = 'http://localhost:5173/';
@@ -20,7 +20,7 @@ const ok = (name, cond, detail = '') => {
 
 // 3a 后默认初始为空白编排——本用例依赖演示路径,经 autosave 注入恢复旧初始态
 const demoShowJson = readFileSync(new URL('./fixtures/demo-show.json', import.meta.url), 'utf8');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ acceptDownloads: true });
 // 界面固定中文（顺带验证 zh-CN 持久化生效于流程文案）
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); localStorage.setItem('ghpaths.robots.active', '[9001,9002,9003,9004,9005,9006]'); });

@@ -4,7 +4,7 @@
  * 急停按钮可用;Preferences 关锁 → 全部恢复。
  * 前置：dev(5173)+sim+ds。运行：node scripts/drytest-smoke.mjs
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -12,7 +12,7 @@ const ok = (name, cond, detail = '') => {
   else { fail++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ viewport: { width: 1320, height: 860 } });
 await ctx.addInitScript(() => {
   localStorage.setItem('ghpaths.lang', 'zh-CN');

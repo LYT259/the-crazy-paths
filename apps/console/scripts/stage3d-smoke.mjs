@@ -2,7 +2,7 @@
  * 3D 增强冒烟：相机预设按钮（俯瞰/侧幕/跟踪+选择器）、围栏线框、炮塔组件跟随。
  * 前置：dev+sim（ds 非必需）。运行：node scripts/stage3d-smoke.mjs
  */
-import { chromium } from 'playwright-core';
+import { launchChromium } from './smoke-browser.mjs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, detail = '') => {
@@ -10,7 +10,7 @@ const ok = (name, cond, detail = '') => {
   else { fail++; console.log(`  ✗ ${name}${detail ? ' — ' + detail : ''}`); }
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); localStorage.setItem('ghpaths.firstrun.v1', 'done'); });
 const page = await ctx.newPage();
