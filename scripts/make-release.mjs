@@ -29,12 +29,45 @@ if (!version) {
 // beta 通道资产名不带版本(常青,clobber 滚动);stable 保持版本名(历史 Release 可追溯)
 const dmgName = channel === 'beta' ? 'GHPaths_beta_universal.dmg' : `GHPaths_${version}_universal.dmg`;
 
+/**
+ * 外围版本面回填（2026-09-18 补):Cargo.toml / Homebrew cask 过去靠手改,
+ * 0.1.1→0.2.0 期间三处同时漂移（crate 停在 0.1.0、cask 停在 0.1.1 + _aarch64 资产名 + 旧仓库名大小写）。
+ * 现在发版即回填,正则失配直接失败——宁可发版中断,也不要发布物与仓库描述各说各话。
+ */
+function replaceOnce(path, re, replacement, label) {
+  const text = readFileSync(path, 'utf8');
+  const m = text.match(re);
+  if (!m) throw new Error(`${label}: 在 ${path} 中找不到匹配 ${re}——模板变了?`);
+  writeFileSync(path, text.replace(re, replacement));
+  console.log(`回填 ${label} → ${replacement.includes(version) ? version : 'ok'}`);
+}
+
+/** 同步 Rust crate 版本（package 段 + Cargo.lock 里 ghpaths-console 那一条） */
+function syncCrateVersions(ver) {
+  const dir = join(ROOT, 'apps', 'console', 'src-tauri');
+  replaceOnce(join(dir, 'Cargo.toml'), /^version = "[^"]*"/m, `version = "${ver}"`, 'Cargo.toml package.version');
+  replaceOnce(
+    join(dir, 'Cargo.lock'),
+    /(name = "ghpaths-console"\nversion = ")[^"]*(")/,
+    `$1${ver}$2`,
+    'Cargo.lock ghpaths-console',
+  );
+}
+
+/** 同步 Homebrew cask 的版本与 dmg 校验和（stable 通道专属——beta 走应用内更新,不进 cask） */
+function syncHomebrewCask(ver, dmgSha256) {
+  const p = join(ROOT, 'packaging', 'homebrew', 'ghpaths.rb');
+  replaceOnce(p, /^  version "[^"]*"/m, `  version "${ver}"`, 'cask version');
+  replaceOnce(p, /^  sha256 "[^"]*"/m, `  sha256 "${dmgSha256}"`, 'cask sha256');
+}
+
 // 1) 版本号写入 tauri.conf（package 与 tauri.conf 的 version 同步）
 const confPath = join(ROOT, 'apps', 'console', 'src-tauri', 'tauri.conf.json');
 const conf = JSON.parse(readFileSync(confPath, 'utf8'));
 conf.version = version;
 writeFileSync(confPath, JSON.stringify(conf, null, 2));
 console.log(`版本 → ${version}`);
+syncCrateVersions(version);
 
 // 2) 构建（updater 制品由 createUpdaterArtifacts 生成,签名需私钥环境变量）
 const keyPath = join(ROOT, '.tauri', 'ghpaths-updater.key');
@@ -155,6 +188,10 @@ const latest = {
 };
 writeFileSync(join(OUT, 'latest.json'), JSON.stringify(latest, null, 2));
 writeFileSync(join(OUT, 'SHA256SUMS.txt'), [[dmgName, sha256(join(OUT, dmgName))], [tarName, sha256(join(OUT, tarName))]].map(([n, h]) => `${h}  ${n}`).join('\n') + '\n');
+
+// 5) 外围回填:stable 发版把 cask 的版本 + 本次 dmg 校验和写进模板（beta 是常青预发布位,不进 brew）。
+//    注意:cask 的 sha256 必须与**实际上传**的 dmg 字节一致——若事后重传产物,须重跑本步或手改。
+if (channel === 'stable') syncHomebrewCask(version, sha256(join(OUT, dmgName)));
 
 console.log(`\n发版产物 → dist/release/（通道: ${channel}）`);
 for (const f of [dmgName, tarName, 'latest.json', 'SHA256SUMS.txt']) console.log(`  - ${f}`);

@@ -1,12 +1,16 @@
-# GHPaths Homebrew Cask 模板（推送到 gh-frc/homebrew-ghpaths tap 仓库后生效;ADR-0007 v2 渠道三）
+# GHPaths Homebrew Cask（ADR-0007 v2 渠道三;推到 gh-frc/homebrew-ghpaths tap 仓库后生效）
+#
+# version / sha256 两行由 `npm run release -- <版本>`（stable 通道）自动回填,勿手改：
+# 发版脚本按本次 dist/release/ 的 dmg 计算校验和,保证 cask 与产物同源。
+# 事后单独重传 dmg 产物时,必须重新发版或按 dist/release/SHA256SUMS.txt 手工同步,否则 brew 会校验失败。
 cask "ghpaths" do
-  version "0.1.1"
-  sha256 "REPLACE_AT_RELEASE"  # 发版时以 SHA256SUMS.txt 填写
+  version "0.2.0"
+  sha256 "REPLACE_AT_RELEASE"  # 由 npm run release 回填（当前值为占位:仓库仍私有,发布前重跑发版）
 
-  url "https://github.com/GH-FRC/GHPaths/releases/download/v#{version}/GHPaths_#{version}_aarch64.dmg"
+  url "https://github.com/GH-FRC/ghpaths/releases/download/v#{version}/GHPaths_#{version}_universal.dmg"
   name "GHPaths"
   desc "FRC multi-robot performance control console"
-  homepage "https://github.com/GH-FRC/GHPaths"
+  homepage "https://github.com/GH-FRC/ghpaths"
 
   app "GHPaths.app"
 
