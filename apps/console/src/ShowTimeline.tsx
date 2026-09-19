@@ -38,12 +38,22 @@ export function ShowTimeline({ editor, playheadTShowUs, onSeek }: {
   const totalH = paths.length * (ROW_H + ROW_GAP) + TIME_AXIS_H;
   const xOf = (tUs: number): number => (tUs / durationUs) * W;
 
-  const toTime = (e: React.PointerEvent): number => {
+  /**
+   * 指针 → 时间。必须走 SVG 自身的屏幕变换矩阵，不能用 `rect.width` 折算：
+   * viewBox 宽高比与容器不一致时（`preserveAspectRatio` 默认 meet）内容会
+   * 左右留白居中，按 rect 折算既偏移又放大——2026-09-18 Workspace 六页改版
+   * 后编辑页分栏使时间轴变扁，实测按下瞬间航点被甩到指针处（≈2s 跳变）、
+   * 拖动灵敏度约为实际值的 8 倍。
+   */
+  const toFrac = (clientX: number): number => {
     const svg = svgRef.current!;
-    const rect = svg.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    return Math.round(frac * durationUs);
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return 0;
+    const u = new DOMPoint(clientX, 0).matrixTransform(ctm.inverse());
+    return Math.max(0, Math.min(1, u.x / W));
   };
+
+  const toTime = (e: React.PointerEvent): number => Math.round(toFrac(e.clientX) * durationUs);
 
   const onMove = (e: React.PointerEvent): void => {
     if (!drag) return;
@@ -89,10 +99,7 @@ export function ShowTimeline({ editor, playheadTShowUs, onSeek }: {
                   editor.selectWaypoint(null);
                 } else if (onSeek) {
                   // 选中行空白处:预演跳到该时刻（点在标记上时由标记的 stopPropagation 拦下,不会到这）
-                  const svg = svgRef.current!;
-                  const rect = svg.getBoundingClientRect();
-                  const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                  onSeek(Math.round(frac * durationUs));
+                  onSeek(Math.round(toFrac(e.clientX) * durationUs));
                 }
               }}
             >

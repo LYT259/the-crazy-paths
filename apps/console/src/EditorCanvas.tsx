@@ -71,14 +71,20 @@ export function EditorCanvas({
     editor.violations.flatMap((v) => [v.a, v.b]),
   );
 
+  /**
+   * 指针 → 世界坐标。必须走 SVG 自身的屏幕变换矩阵：编辑页画布用
+   * `position:absolute; inset:0; width/height:100%` 铺满容器，容器宽高比
+   * 与 viewBox（12 × 9.2）不一致时 `preserveAspectRatio` 默认 meet 会左右留白，
+   * 按 rect 折算会把点/拖的位置整体放大并偏移。
+   * 2026-09-18 实测（1100×840 视口）：留白 90px、实际 41.7px/m 而 rect 折算得
+   * 56.7px/m——点空白处加航点会落在离指针 ~2 米外。
+   */
   const toWorld = (e: React.PointerEvent): { x: number; y: number } => {
     const svg = svgRef.current!;
-    const rect = svg.getBoundingClientRect();
-    // viewBox 含画布边距（-w/2 … w/2 + 上下 0.6 余量,与 App 同式）
-    const padY = 0.6;
-    const x = ((e.clientX - rect.left) / rect.width) * w - w / 2;
-    const y = d / 2 + padY - ((e.clientY - rect.top) / rect.height) * (d + padY * 2);
-    return { x, y };
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    const u = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    return { x: u.x, y: -u.y }; // viewBox y 向下 → 世界 +y 朝观众
   };
 
   // 键盘删除
