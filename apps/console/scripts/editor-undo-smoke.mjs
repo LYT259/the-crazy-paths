@@ -2,7 +2,7 @@
  * 编辑器撤销/重做 + show 级时间轴 冒烟（playwright-core + 系统 Chrome）。
  * 前置：dev(5173)。运行：node scripts/editor-undo-smoke.mjs
  */
-import { launchChromium } from './smoke-browser.mjs';
+import { launchChromium, openEditToolsGroup } from './smoke-browser.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -22,12 +22,12 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 
 // 进编辑模式
-await page.getByRole('button', { name: '路径编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click(); // Workspace 六页导航
 await page.locator('.editor-bar').waitFor();
 
 const wpCount = async () => (await page.locator('.editor-wp-bg, .editor-wp').count());
@@ -65,6 +65,8 @@ await page.waitForTimeout(200);
 ok('点行换选中机（淡化行少于 6）', (await page.locator('.show-timeline-row-dim').count()) === 5);
 
 // ---- 7. 恢复演示也入历史,可撤销 ----
+// 「恢复演示」收在检查器「编辑工具」折叠组内(Workspace 六页改版)——先展开再点
+await openEditToolsGroup(page);
 await page.getByRole('button', { name: '恢复演示' }).click();
 await page.waitForTimeout(200);
 await page.getByRole('button', { name: /撤销/ }).click();

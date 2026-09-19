@@ -5,7 +5,7 @@
  *  2 Preflight 档位显示 + 升档确认 P2
  *  3 running 态禁升降
  */
-import { launchChromium } from './smoke-browser.mjs';
+import { launchChromium, openPrefsSection } from './smoke-browser.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -26,8 +26,9 @@ ok('干测试锁开启徽章在位', (await page.locator('header .badge.dry-badg
 
 // ---- 1. 解锁仪式 ----
 await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
-await page.locator('.prefs-card').first().waitFor();
-await page.getByRole('radio', { name: '关闭' }).click();
+// 偏好设置=分类窗口:干测试锁在「安全」分节,关锁入口是按钮(非单选)
+const prefs = await openPrefsSection(page, /安全|Safety/);
+await prefs.locator('.settings-action', { hasText: /解除干测试锁/ }).click();
 await page.locator('.ladder-ceremony').waitFor();
 ok('点关锁弹解除仪式(不直接关)', true);
 const boxes = page.locator('.lc-conditions input[type="checkbox"]');
@@ -45,7 +46,7 @@ ok('解除即入 P1', (await page.evaluate(() => localStorage.getItem('ghpaths.l
 ok('仪式事件入审计环', (await page.evaluate(() => JSON.parse(localStorage.getItem('ghpaths.ladder.log') ?? '[]')[0]?.event)) === 'ceremony');
 
 // ---- 2. Preflight 档位 + 升档 ----
-await page.getByRole('button', { name: '预检' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click(); // Workspace 六页导航
 await page.waitForTimeout(400);
 const badge = (await page.locator('.ladder-badge').textContent())?.trim() ?? '';
 ok('Preflight 显示档位徽章 P1·5%', badge.includes('P1') && badge.includes('5%'), badge);
@@ -60,10 +61,10 @@ ok('升档后 P2·25%', badge2.includes('P2') && badge2.includes('25%'), badge2)
 ok('localStorage P2', (await page.evaluate(() => localStorage.getItem('ghpaths.ladder'))) === 'P2');
 
 // ---- 3. running 态禁升降 ----
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
-await page.getByRole('button', { name: '演出', exact: true }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click(); // Workspace 六页导航
 await page.getByRole('button', { name: '启动演出' }).click();
 await page.waitForTimeout(1500);
 const upBtn = page.getByRole('button', { name: /升档|降回/ });

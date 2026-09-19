@@ -2,7 +2,7 @@
  * 批次 2 冒烟:航点事件编辑(设置炮塔事件→导出含 event) + 规划偏差显示(演出中)。
  * 前置:dev+sim+ds。运行:node scripts/batch2-smoke.mjs
  */
-import { launchChromium } from './smoke-browser.mjs';
+import { launchChromium, openEditToolsGroup } from './smoke-browser.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -22,12 +22,12 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 
 // ---- 1. 事件编辑:进编辑,选航点,设炮塔事件 ----
-await page.getByRole('button', { name: '路径编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click(); // Workspace 六页导航
 await page.locator('.editor-bar').waitFor();
 await page.locator('.editor-wp:not(.editor-wp-terminal)').nth(2).click();
 await page.waitForTimeout(200);
@@ -50,8 +50,9 @@ ok(`event 入库（${withEvents.length} 个航点有事件）`, withEvents.lengt
 ok('炮塔角度 90°=π/2', withEvents.some((w) => w.event?.kind === 'turret' && Math.abs(w.event.angleRad - Math.PI / 2) < 0.01));
 
 // 恢复演示清理
+await openEditToolsGroup(page); // 「恢复演示」收在检查器「编辑工具」折叠组
 await page.getByRole('button', { name: '恢复演示' }).click();
-await page.getByRole('button', { name: '退出编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click(); // 退出编辑=侧栏切页
 
 // ---- 2. 规划偏差:演出中显示 ----
 await page.getByRole('button', { name: '启动演出' }).click();

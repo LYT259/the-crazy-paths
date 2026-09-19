@@ -2,7 +2,7 @@
  * 仿真真实性冒烟:电池耗电(电压随时间缓降,各机不同)+ 路径平滑(折角→加密)+ 走廊开关。
  * 前置:dev+sim+ds。运行:node scripts/sim-realism-smoke.mjs
  */
-import { launchChromium } from './smoke-browser.mjs';
+import { launchChromium, openEditToolsGroup } from './smoke-browser.mjs';
 import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
@@ -22,7 +22,7 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 // NT 6/6 早于 multi-DS 链路数据（电池/linked 经 5899 广播）——套件负载下有竞态,显式等电池就绪
@@ -40,11 +40,13 @@ const uniqueVolts = new Set(volts.map((v) => v.toFixed(2)));
 ok(`各机电压错开（${uniqueVolts.size} 种值）`, uniqueVolts.size >= 3, [...uniqueVolts].join(','));
 
 // ---- 2. 路径平滑:进编辑,V 字队形(有折角)→ 平滑 → 航点数增加;撤销恢复 ----
-await page.getByRole('button', { name: '路径编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click(); // Workspace 六页导航
 await page.locator('.editor-bar').waitFor();
 await page.locator('.formation-select').selectOption('vee'); // 2 航点/机——直线无折角,先用演示
 await page.waitForTimeout(200);
 const before = await page.locator('.editor-wp-bg, .editor-wp').count();
+// 「恢复演示」收在检查器「编辑工具」折叠组内(Workspace 六页改版)——先展开再点
+await openEditToolsGroup(page);
 await page.getByRole('button', { name: /恢复演示/ }).click(); // 25 航点含折角
 await page.waitForTimeout(300);
 const demoN = await page.locator('.editor-wp-bg, .editor-wp').count();

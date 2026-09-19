@@ -32,3 +32,48 @@ export async function launchChromium(options = {}) {
     return chromium.launch(base);
   }
 }
+
+/**
+ * 展开编辑器检查器里的「编辑工具」折叠组（`details.inspector-group`）。
+ * Workspace 六页改版后「恢复演示」等散落入口收进这个默认折叠的组里，
+ * 未展开时按钮不存在于可点击区域——冒烟脚本点它必然超时。
+ */
+export async function openEditToolsGroup(page) {
+  return openInspectorGroup(page, /编辑工具|Editing tools|編輯工具/);
+}
+
+/** 展开编辑器检查器里指定标题的折叠组（`details.inspector-group`,默认收起） */
+export async function openInspectorGroup(page, title) {
+  const group = page.locator('details.inspector-group').filter({ hasText: title }).first();
+  await group.waitFor({ state: 'visible' });
+  if ((await group.getAttribute('open')) === null) await group.locator('summary').click();
+  return group;
+}
+
+/**
+ * 打开偏好设置窗口的「场地」分节，返回窗口定位器。
+ * 2026-09 起偏好设置 = 分类窗口（`.settings-window` + `.settings-nav-item`，
+ * 分节 general/field/safety/ai/updates）——场地管理入口只在「场地」分节里。
+ * 调用前需自行 ⌘, 打开窗口。
+ */
+export const openFieldSection = (page) => openPrefsSection(page, /场地|Field|場地/);
+
+/** 打开偏好设置窗口的指定分节（label 正则）并返回窗口定位器 */
+export async function openPrefsSection(page, label) {
+  const win = page.locator('.settings-window');
+  await win.waitFor({ state: 'visible' });
+  const nav = win.locator('.settings-nav-item', { hasText: label });
+  if ((await nav.getAttribute('aria-selected')) !== 'true') await nav.click();
+  return win;
+}
+
+/**
+ * 关掉偏好设置窗口。场地弹窗等叠在其上时一次 Escape 只退最上层,
+ * 而 `.settings-overlay` 会持续拦截指针事件——循环 Escape 直到窗口消失。
+ */
+export async function closePrefs(page) {
+  for (let i = 0; i < 4 && (await page.locator('.settings-window').count()) > 0; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+  }
+}
