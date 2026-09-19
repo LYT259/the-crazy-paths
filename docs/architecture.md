@@ -52,7 +52,7 @@ During development there is also `sim/fake-robot` (plus `sim/aggregator`, an AS 
 | AS aggregation forwarder | `sim/aggregator` | Forwards every robot's /ghpaths/ prefixes into a single NT4 server (:15810) — one AdvantageScope instance watches the whole field | CLI |
 | Robot code | `robot/` | roboRIO WPILib 2026: permission chain / clock / fence + ShowTrajectory (anchor-exact, limit-clamped trajectories, ADR-0026) + KinematicDrive + HardwareReporter (§10.15 RIO model/image reporting) | NT topics of show-protocol |
 
-> **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/five unit groups/robot gradle/**twenty-four GUI smoke suites, 224 checkpoints**/~16 min) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
+> **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/five unit groups/robot gradle/**twenty-four GUI smoke suites, 224 checkpoints**/~5 min (green path; a red suite burns 30 s of timeouts each, so a broken gate reads ~16 min)) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
 
 ## Port map
 
