@@ -47,7 +47,7 @@
 | AS 聚合转发 | `sim/aggregator` | 6 机 /ghpaths/ 前缀转发到单一 NT4 服务端（:15810）——AdvantageScope 一个实例看全场 | CLI |
 | 机器人代码 | `robot/` | roboRIO WPILib 2026：许可链/时钟/围栏 + ShowTrajectory（锚点精确限幅轨迹,ADR-0026）+ KinematicDrive + HardwareReporter（§10.15 RIO 型号/镜像上报） | show-protocol 的 NT topics |
 
-> **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/六组单元/robot gradle/**十六套 GUI 冒烟 154 检查点**/~3min）——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
+> **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/五组单元/robot gradle/**二十四套 GUI 冒烟 224 检查点**/~16min）——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
 
 ## 端口一览
 

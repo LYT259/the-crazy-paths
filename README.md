@@ -59,7 +59,7 @@ Or use the packaged app: open the **Robots** page from the top nav to connect th
 | `robot/ghpaths-robot` | Robot-side code (show-clock trajectory following) |
 | `docs/` | Architecture, ADRs, DS protocol (2026 verified edition) |
 
-Development: `npm run typecheck` (workspace-wide) · `npm run regression` (21 GUI smokes + unit + robot gradle) · `npm run release -- <version>` (release packaging).
+Development: `npm run typecheck` (workspace-wide) · `npm run regression` (24 GUI smoke suites + 5 unit groups + robot gradle) · `npm run release -- <version>` (release packaging).
 
 ## License
 
