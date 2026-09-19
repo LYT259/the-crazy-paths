@@ -2,7 +2,7 @@
 
 # @ghpaths/multi-ds
 
-自研 multi-DS：一个进程内跑 6 个逻辑 Driver Station，分别向 6 台 roboRIO 发送使能心跳（FRC DS 协议）。
+自研 multi-DS：一个进程内跑 N 个逻辑 Driver Station，分别向 N 台 roboRIO 发送使能心跳（FRC DS 协议）。默认按 sim 拓扑起 9001~9009 号段（`-- --count N --base-team 9001` 可调）；演控需求是 4~6 台机队。
 
 ## 进程契约（ADR-0002）
 

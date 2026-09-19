@@ -5,7 +5,7 @@
  * 背景与规范依据：
  *  - WPILib 无官方 JS/TS NT 客户端（ADR-0003），本包自带按 NT4 规范 4.1 实现的薄客户端
  *    （src/nt4-client.ts），浏览器与 Node 通用——真机（roboRIO:5810）与 sim 均可直连；
- *  - 位姿线格式：double[] = [x, y, heading]（弧度）；演出的时间戳语义见 show-protocol。
+ *  - 位姿线格式：double[] = [tShowUs, x, y, heading]（弧度;演出时钟时间戳语义见 show-protocol）。
  */
 import { Nt4Client, type Nt4Status } from './nt4-client.ts';
 import {

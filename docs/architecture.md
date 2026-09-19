@@ -43,16 +43,16 @@ During development there is also `sim/fake-robot` (plus `sim/aggregator`, an AS 
 | Module | Location | Responsibilities | External contract |
 |---|---|---|---|
 | Console UI | `apps/console` | 2D/3D/edit views, telemetry charts + value table + topic browser, record/replay (speed/frame-step/compare/mech curves), WPILOG/CSV/show-report export, 3-language i18n, field-map management (built-in seasons + user import), formation template library + smoothing, event markers → mech actions, show preflight + telemetry table, show-mode lock, rehearsal speed scaling / cue notes / one-click return, static obstacles + OBB-SAT collision, plan deviation, crash recovery, ChatGPT-style updates, first-run guide | — |
-| NT adapter | `packages/nt-link` | Connect 6 robots, receive pose/health/mech/componentPoses/hardware/RTT, send commands/clock | `NtLink` interface (the only one the UI knows) |
+| NT adapter | `packages/nt-link` | Connect the fleet (requirement 4–6; sim topology reserves the 9001–9009 band, `--count/--base-team` adjustable), receive pose/health/mech/componentPoses/hardware/RTT, send commands/clock | `NtLink` interface (the only one the UI knows) |
 | Show protocol | `packages/show-protocol` | Topic naming, message types (Pose/Health/Mech/ComponentPoses/Hardware/ShowClock/ShowCommand/LogRecord incl. note rows), clock semantics | Pure types, single source of truth |
 | Field model | `packages/field-model` | Stage/footprint/path/fence + FieldMap (WPILib AprilTag conversion) + formation template generation (safe-by-default assertions) + OBB-SAT collision + Catmull-Rom smoothing + static obstacles + annotation layer + robot profiles | Pure types + pure functions |
 | multi-DS | `packages/multi-ds` | DS protocol heartbeat, enable/e-stop + **protocol backend abstraction** (DsBackend interface; prepares the trigger-based Systemcore track, §10.14) | Own process + localhost WS control API (:5899) |
 | Tauri shell | `apps/console/src-tauri` | Desktop window + sidecar process management + dialog/fs/shell/updater/store plugins | GHPaths.app + DMG + in-app update (ADR-0007) |
 | Simulated robot | `sim/fake-robot` | Hardware-free loop (NT4 server + DS endpoint + mech telemetry + battery drain + hardware profile) | CLI |
-| AS aggregation forwarder | `sim/aggregator` | Forwards the 6 robots' /ghpaths/ prefixes into a single NT4 server (:15810) — one AdvantageScope instance watches the whole field | CLI |
+| AS aggregation forwarder | `sim/aggregator` | Forwards every robot's /ghpaths/ prefixes into a single NT4 server (:15810) — one AdvantageScope instance watches the whole field | CLI |
 | Robot code | `robot/` | roboRIO WPILib 2026: permission chain / clock / fence + ShowTrajectory (anchor-exact, limit-clamped trajectories, ADR-0026) + KinematicDrive + HardwareReporter (§10.15 RIO model/image reporting) | NT topics of show-protocol |
 
-> **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/six unit groups/robot gradle/**sixteen GUI smoke suites, 154 checkpoints**/~3 min) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
+> **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/five unit groups/robot gradle/**twenty-four GUI smoke suites, 224 checkpoints**/~16 min) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
 
 ## Port map
 

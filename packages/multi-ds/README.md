@@ -2,7 +2,7 @@
 
 # @ghpaths/multi-ds
 
-A homegrown multi-DS: one process runs 6 logical Driver Stations, each sending enable heartbeats (FRC DS protocol) to its roboRIO.
+A homegrown multi-DS: one process runs N logical Driver Stations (default = the sim topology's 9001–9009 band; the show requirement is a 4–6 robot fleet), each sending enable heartbeats (FRC DS protocol) to its roboRIO.
 
 ## Process contract (ADR-0002)
 

@@ -32,7 +32,7 @@
 
 ```bash
 npm install          # Node ≥ 23.6
-npm run sim          # 模拟机器人（6 台）
+npm run sim          # 模拟机器人（默认 sim 号段,`-- --count N --base-team 9001` 可调;需求机队 4~6 台）
 npm run ds           # multi-DS 进程（使能/急停看门狗）
 npm run dev          # 演控台 UI（浏览器）
 ```
