@@ -22,49 +22,50 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 
-// ---- 1. 排练速度单键循环（§2c:一键切档 1.0→0.25→0.5→0.75→1.0） ----
-ok('速度单键', (await page.locator('.rh-speed button').count()) === 1);
-ok('初始 1.0×', (await page.locator('.rh-speed button').textContent()) === '1.0×');
-await page.locator('.rh-speed button').click();
-ok('一键切到 0.25×', (await page.locator('.rh-speed button').textContent()) === '0.25×');
-await page.locator('.rh-speed button').click();
-ok('切到 0.5×', (await page.locator('.rh-speed button').textContent()) === '0.5×');
-await page.locator('.rh-speed button').click();
-await page.locator('.rh-speed button').click();
-ok('循环回 1.0×', (await page.locator('.rh-speed button').textContent()) === '1.0×');
+// ---- 1. 排练速度选择（头部下拉 0.25/0.5/0.75/1.0×;§2c 的单键循环控件已改为明确选择） ----
+const speed = page.locator('.rh-speed select');
+ok('速度下拉四档', (await speed.locator('option').count()) === 4);
+ok('初始 1.0×', (await speed.inputValue()) === '1');
+await speed.selectOption('0.25');
+ok('选到 0.25×', (await speed.inputValue()) === '0.25');
+await speed.selectOption('0.5');
+ok('选到 0.5×', (await speed.inputValue()) === '0.5');
+await speed.selectOption('1');
+ok('切回 1.0×', (await speed.inputValue()) === '1');
 
 // ---- 2. 演出模式自动锁（§3a:并入 §5 开演验证——启动演出即锁定,回 idle 自动解锁） ----
 page.on('dialog', (d) => d.accept());
 
 // ---- 3. Preflight 闸门新项 ----
-await page.getByRole('button', { name: '预检' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click(); // Workspace 六页导航
 await page.locator('.preflight').waitFor();
 await page.waitForTimeout(600);
 const items = (await page.locator('.preflight-list li').allTextContents()).join(' ');
 ok('磁盘剩余项', /磁盘剩余/.test(items), items.slice(0, 80));
 ok('机器人就位项', /机器人就位/.test(items));
 
-// ---- 4. 一键回位按钮(编辑器内) ----
-await page.getByRole('button', { name: '路径编辑' }).click();
-await page.locator('.editor-bar').waitFor();
+// ---- 4. 一键回位按钮（Workspace 六页:排练面板与一键回位在「开演检查」页） ----
+await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click();
+await page.locator('.rehearsal-panel').waitFor();
 ok('一键回位按钮', (await page.getByRole('button', { name: /一键回位/ }).count()) === 1);
-await page.getByRole('button', { name: '退出编辑' }).click();
 
 // ---- 5. 开演 + N 打点 + CSV 导出含 note ----
 await page.getByRole('button', { name: '启动演出' }).click();
 await page.locator('.badge.rec').waitFor({ timeout: 3000 });
-ok('开演自动锁定(编辑入口隐藏)', (await page.getByRole('button', { name: '路径编辑' }).count()) === 0);
-ok('速度锁定 1.0×', (await page.locator('.rh-speed-current').textContent()) === '1.0×');
+ok('开演自动锁定(编辑入口禁用)', await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).isDisabled());
+ok('速度锁定 1.0×', (await speed.inputValue()) === '1' && await speed.isDisabled());
 await page.keyboard.press('n');
 await page.waitForTimeout(200);
 await page.keyboard.press('Escape'); // 关 prompt 不打
 await page.getByRole('button', { name: '结束演出' }).click();
+ok('结束自动解锁(编辑入口可用)', !(await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).isDisabled()));
+// 导出区已迁「录制与回放」页(2026-09-18 三处收尾)
+await page.locator('.workspace-nav .rail-btn', { hasText: '录制与回放' }).click();
 await page.getByRole('button', { name: '导出日志' }).waitFor({ timeout: 3000 });
-ok('结束自动解锁(编辑入口回来)', (await page.getByRole('button', { name: '路径编辑' }).count()) === 1);
 const dl = page.waitForEvent('download', { timeout: 5000 });
 await page.getByRole('button', { name: '导出 CSV' }).click();
 const d = await dl;

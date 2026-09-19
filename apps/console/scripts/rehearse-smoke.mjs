@@ -23,7 +23,7 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 
@@ -31,12 +31,14 @@ for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="tr
 for (let i = 0; i < 20; i++) { if (await page.locator('.card-batt').filter({ hasText: /V/ }).count() >= 6) break; await page.waitForTimeout(500); }
 
 // 进编辑,换横排队形（快、确定）
-await page.getByRole('button', { name: '路径编辑' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click(); // Workspace 六页导航
 await page.locator('.editor-bar').waitFor();
 await page.locator('.formation-select').selectOption('line');
 await page.waitForTimeout(300);
 
-// 部署排练
+// 部署排练入口在「开演检查」页的排练面板（Workspace 六页改版:面板随侧栏页走,编辑器内不再有）
+await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click();
+await page.locator('.rehearsal-panel').waitFor();
 await page.getByRole('button', { name: /部署排练/ }).click();
 await page.waitForTimeout(600);
 ok('退出编辑模式（编辑栏消失）', (await page.locator('.editor-bar').count()) === 0);

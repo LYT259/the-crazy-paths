@@ -19,12 +19,12 @@ await page.goto('http://localhost:5173/');
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞已迁入 rail 机器视图——先进视图再一键连接
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 for (let i = 0; i < 20; i++) { if (await page.locator('.card-batt').filter({ hasText: /V/ }).count() >= 6) break; await page.waitForTimeout(500); }
 
-await page.getByRole('button', { name: '预检' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click(); // Workspace 六页导航
 await page.locator('.preflight').waitFor();
 await page.waitForTimeout(600);
 

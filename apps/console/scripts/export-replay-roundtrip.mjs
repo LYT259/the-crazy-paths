@@ -30,7 +30,7 @@ await page.goto(BASE);
 await page.locator('.rail').waitFor();
 // §机器管理(2026-08-27):默认 1 台 0 在线——机队注入 6 台后一键连接
 // §1d:机器坞在 rail 机器视图——先进视图连接,再回演出视图
-await page.getByRole('button', { name: '机器' }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click(); // Workspace 六页导航
 await page.locator('.rm-connect-all').click();
 for (let i = 0; i < 40; i++) { if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break; await page.waitForTimeout(500); }
 
@@ -43,7 +43,7 @@ ok('机器人在线（6/6）', (await page.locator('.robot-card[data-live="true"
 for (let i = 0; i < 20; i++) { if (await page.locator('.card-batt').filter({ hasText: /V/ }).count() >= 6) break; await page.waitForTimeout(500); }
 ok('multi-DS 链路就绪(电池读数)', (await page.locator('.card-batt').filter({ hasText: /V/ }).count()) >= 6);
 // 就绪断言留在机器视图里——回演出视图再开演（§1d）
-await page.getByRole('button', { name: '演出', exact: true }).click();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click(); // Workspace 六页导航
 
 // ---- 2. 开演 → 自动录制 ----
 await page.getByRole('button', { name: '启动演出' }).click();
@@ -56,6 +56,8 @@ ok(`录制行数增长（${rec1} → ${rec2}）`, rec2 > rec1 && rec2 > 50, `rec
 
 // ---- 3. 结束演出 → 导出按钮出现 ----
 await page.getByRole('button', { name: '结束演出' }).click();
+// 导出区在「录制与回放」页(2026-09-18 三处收尾)
+await page.locator('.workspace-nav .rail-btn', { hasText: '录制与回放' }).click();
 await page.getByRole('button', { name: '导出日志' }).waitFor({ timeout: 3000 });
 ok('结束后出现导出按钮', true);
 

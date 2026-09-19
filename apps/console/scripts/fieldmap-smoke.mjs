@@ -4,7 +4,7 @@
  *      导入 PNG 底图（真实上传）→ 尺寸表单 → 底图渲染 → reload 持久化 → 恢复默认。
  * 前置：dev(5173) 已起（sim/ds 非必需——场地功能不依赖机器人在线）。
  */
-import { launchChromium } from './smoke-browser.mjs';
+import { launchChromium, openFieldSection } from './smoke-browser.mjs';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -93,14 +93,15 @@ await ctx.addInitScript(() => { localStorage.setItem('ghpaths.lang', 'zh-CN'); l
 const page = await ctx.newPage();
 await page.goto(BASE);
 await page.locator('.rail').waitFor();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click(); // 2D/3D 切换在演出视图工具条
 await page.getByRole('button', { name: '2D' }).click(); // 默认 3D(§3a),场地标签在 2D SVG
 
 const openDlg = async () => {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
   await page.keyboard.press('Meta+,');
-  await page.locator('.prefs-card').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: '场地管理…' }).click();
+  const prefs = await openFieldSection(page); // 偏好设置=分类窗口,场地管理在「场地」分节
+  await prefs.getByRole('button', { name: '场地管理…' }).click();
   await page.locator('.field-card').waitFor({ state: 'visible' });
 };
 const jsonInput = page.locator('.field-card input[type="file"][accept*="json"]');
@@ -152,6 +153,7 @@ await page.keyboard.press('Escape');
 // ---- 5. reload → 持久化 ----
 await page.reload();
 await page.locator('.rail').waitFor();
+await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click();
 await page.getByRole('button', { name: '2D' }).click(); // 默认 3D,底图在 2D SVG
 await page.locator('.field-image').waitFor({ timeout: 3000 });
 ok('reload 后底图仍在（localStorage 持久化）', true);
