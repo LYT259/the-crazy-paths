@@ -181,8 +181,8 @@ const latest = {
       signature,
       // stable 资产在 v<version> Release;beta 资产在常青 beta 标签 Release(clobber 滚动)
       url: channel === 'beta'
-        ? `https://github.com/GH-FRC/ghpaths/releases/download/beta/${tarName}`
-        : `https://github.com/GH-FRC/ghpaths/releases/download/v${version}/${tarName}`,
+        ? `https://github.com/LYT259/ghpaths/releases/download/beta/${tarName}`
+        : `https://github.com/LYT259/ghpaths/releases/download/v${version}/${tarName}`,
     },
   },
 };

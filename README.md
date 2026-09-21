@@ -20,7 +20,7 @@
 
 ## Install (macOS · Apple Silicon)
 
-1. Download the `.dmg` from [Releases](https://github.com/GH-FRC/ghpaths/releases/latest) and drag GHPaths into **Applications**
+1. Download the `.dmg` from [Releases](https://github.com/LYT259/ghpaths/releases/latest) and drag GHPaths into **Applications**
 2. First launch: right-click → Open → Open again (unsigned-app path, needed once)
 3. On first connect to the simulator/robots, macOS will ask for **Local Network** permission — allow it
 

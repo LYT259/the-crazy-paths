@@ -19,7 +19,7 @@
 ## 渠道二:终端一行安装（零弹窗）
 
 ```bash
-curl -L https://github.com/GH-FRC/ghpaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
+curl -L https://github.com/LYT259/ghpaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
   && hdiutil attach /tmp/ghpaths.dmg -nobrowse -quiet \
   && cp -R "/Volumes/GHPaths/GHPaths.app" /Applications/ \
   && hdiutil detach "/Volumes/GHPaths" -quiet \
@@ -31,7 +31,7 @@ curl -L https://github.com/GH-FRC/ghpaths/releases/latest/download/GHPaths_unive
 ## 渠道三:Homebrew（tap 建立后;零弹窗,升级一条命令）
 
 ```bash
-brew tap gh-frc/ghpaths https://github.com/GH-FRC/homebrew-ghpaths
+brew tap lyt259/ghpaths https://github.com/LYT259/homebrew-ghpaths
 brew install --cask ghpaths
 brew upgrade --cask ghpaths   # 升级
 ```
