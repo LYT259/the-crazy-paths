@@ -1,4 +1,4 @@
-# GHPaths Homebrew Cask（ADR-0007 v2 渠道三;推到 gh-frc/homebrew-ghpaths tap 仓库后生效）
+# GHPaths Homebrew Cask（ADR-0007 v2 渠道三;推到 LYT259/homebrew-ghpaths tap 仓库后生效）
 #
 # version / sha256 两行由 `npm run release -- <版本>`（stable 通道）自动回填,勿手改：
 # 发版脚本按本次 dist/release/ 的 dmg 计算校验和,保证 cask 与产物同源。
@@ -7,10 +7,10 @@ cask "ghpaths" do
   version "0.2.0"
   sha256 "REPLACE_AT_RELEASE"  # 由 npm run release 回填（当前值为占位:仓库仍私有,发布前重跑发版）
 
-  url "https://github.com/GH-FRC/ghpaths/releases/download/v#{version}/GHPaths_#{version}_universal.dmg"
+  url "https://github.com/LYT259/ghpaths/releases/download/v#{version}/GHPaths_#{version}_universal.dmg"
   name "GHPaths"
   desc "FRC multi-robot performance control console"
-  homepage "https://github.com/GH-FRC/ghpaths"
+  homepage "https://github.com/LYT259/ghpaths"
 
   app "GHPaths.app"
 

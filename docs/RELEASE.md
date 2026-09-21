@@ -19,7 +19,7 @@
 ## Channel 2: one-line terminal install (zero dialogs)
 
 ```bash
-curl -L https://github.com/GH-FRC/ghpaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
+curl -L https://github.com/LYT259/ghpaths/releases/latest/download/GHPaths_universal.dmg -o /tmp/ghpaths.dmg \
   && hdiutil attach /tmp/ghpaths.dmg -nobrowse -quiet \
   && cp -R "/Volumes/GHPaths/GHPaths.app" /Applications/ \
   && hdiutil detach "/Volumes/GHPaths" -quiet \
@@ -31,7 +31,7 @@ The last line removes the quarantine attribute, skipping the "Open Anyway" ritua
 ## Channel 3: Homebrew (once the tap exists; zero dialogs, one-command upgrades)
 
 ```bash
-brew tap gh-frc/ghpaths https://github.com/GH-FRC/homebrew-ghpaths
+brew tap lyt259/ghpaths https://github.com/LYT259/homebrew-ghpaths
 brew install --cask ghpaths
 brew upgrade --cask ghpaths   # upgrade
 ```

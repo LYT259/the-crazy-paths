@@ -135,8 +135,8 @@ extern "C" {
 // ---- 更新通道（§10.13 扩展:stable 稳定 / beta 抢先——对应 stable/beta 分支构建）----
 // JS 插件的 check() 不支持运行时换端点——通道选择在 Rust 侧按通道构造 endpoints。
 // GH_UPDATER_ENDPOINT_OVERRIDE 环境变量可整体覆盖端点（仅本机私仓链路测试用;发布不设）。
-const ENDPOINT_STABLE: &str = "https://github.com/GH-FRC/ghpaths/releases/latest/download/latest.json";
-const ENDPOINT_BETA: &str = "https://github.com/GH-FRC/ghpaths/releases/download/beta/latest.json";
+const ENDPOINT_STABLE: &str = "https://github.com/LYT259/ghpaths/releases/latest/download/latest.json";
+const ENDPOINT_BETA: &str = "https://github.com/LYT259/ghpaths/releases/download/beta/latest.json";
 
 fn updater_endpoints(channel: &str) -> Result<Vec<tauri::Url>, String> {
     let base = std::env::var("GH_UPDATER_ENDPOINT_OVERRIDE").unwrap_or_else(|_| {
@@ -264,14 +264,14 @@ pub fn run() {
                     let _ = tauri::Emitter::emit(
                         app,
                         "menu:open-url",
-                        "https://github.com/GH-FRC/GHPaths#ghpaths",
+                        "https://github.com/LYT259/ghpaths#ghpaths",
                     );
                 }
                 "help-issues" => {
                     let _ = tauri::Emitter::emit(
                         app,
                         "menu:open-url",
-                        "https://github.com/GH-FRC/GHPaths/issues",
+                        "https://github.com/LYT259/ghpaths/issues",
                     );
                 }
                 _ => {}
@@ -295,7 +295,7 @@ pub fn run() {
             let app_menu = SubmenuBuilder::new(app, "GHPaths")
                 .about(Some(AboutMetadata {
                     version: Some(app.package_info().version.to_string()),
-                    copyright: Some("© 2026 GH-FRC · Apache-2.0 · 第三方声明见仓库 NOTICE.md".into()),
+                    copyright: Some("© 2026 LYT259 · Apache-2.0 · 第三方声明见仓库 NOTICE.md".into()),
                     ..Default::default()
                 }))
                 .item(&check_update)
@@ -403,8 +403,8 @@ mod tests {
         std::env::remove_var("GH_UPDATER_ENDPOINT_OVERRIDE");
         let stable = updater_endpoints("stable").expect("stable 端点").remove(0).to_string();
         let beta = updater_endpoints("beta").expect("beta 端点").remove(0).to_string();
-        assert_eq!(stable, "https://github.com/GH-FRC/ghpaths/releases/latest/download/latest.json");
-        assert_eq!(beta, "https://github.com/GH-FRC/ghpaths/releases/download/beta/latest.json");
+        assert_eq!(stable, "https://github.com/LYT259/ghpaths/releases/latest/download/latest.json");
+        assert_eq!(beta, "https://github.com/LYT259/ghpaths/releases/download/beta/latest.json");
         // 未知通道字符串（前端类型约束外的值）兜底落 stable,不 panic
         let unknown = updater_endpoints("garbage").expect("未知通道兜底").remove(0).to_string();
         assert_eq!(unknown, stable);

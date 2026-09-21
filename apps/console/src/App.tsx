@@ -563,7 +563,7 @@ export function App() {
     let un: (() => void) | null = null;
     void import('@tauri-apps/api/event').then(async (ev) => {
       un = await ev.listen<string>('menu:open-url', (e) => {
-        if (typeof e.payload === 'string' && e.payload.startsWith('https://github.com/GH-FRC/')) {
+        if (typeof e.payload === 'string' && e.payload.startsWith('https://github.com/LYT259/')) {
           window.open(e.payload, '_blank');
         }
       });
