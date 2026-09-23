@@ -49,8 +49,21 @@ const pathExportOk = await page.evaluate(async () => {
 });
 ok('路径导出模块可达(菜单接管导出)', pathExportOk === true);
 
-// ---- 3. 智能体（2026-09-05:AI 设置统一收进 Preferences;面板只留聊天） ----
-await page.locator('.workspace-sidebar .sidebar-tool').first().click(); // 智能体入口已迁侧栏工具区
+// ---- 3. AI 助手界面开关（2026-09-23 用户指令:入口撤下;AiPanel 等实现保留,只关界面） ----
+ok('侧栏无「智能体」入口', (await page.locator('.workspace-sidebar .ai-entry').count()) === 0);
+const toolTexts = (await page.locator('.workspace-sidebar .sidebar-tool').allTextContents()).map((t) => t.trim());
+ok(`侧栏工具区只剩偏好设置（${toolTexts.join('/')}）`, toolTexts.length === 1 && /偏好设置/.test(toolTexts[0] ?? ''), JSON.stringify(toolTexts));
+await page.keyboard.press('Meta+,'); // 偏好设置已迁入原生菜单(⌘,)
+await page.locator('.settings-window').waitFor();
+const navTexts = (await page.locator('.settings-nav-item').allTextContents()).join('/');
+ok('偏好设置无「AI 助手」分组', !/AI\s*助手/.test(navTexts), navTexts);
+await page.keyboard.press('Escape');
+// 开关拨回 on(ghpaths.ai.ui=on):入口、抽屉、设置分组一起回来——证明只撤了界面、代码没删
+await page.evaluate(() => localStorage.setItem('ghpaths.ai.ui', 'on'));
+await page.reload();
+await page.locator('.workspace-sidebar .ai-entry').waitFor();
+ok('开关置 on 后侧栏入口回来', (await page.locator('.workspace-sidebar .ai-entry').count()) === 1);
+await page.locator('.workspace-sidebar .ai-entry').click();
 await page.locator('.ai-threads').waitFor();
 ok('智能体面板打开', (await page.locator('.ai-panel-head').count()) === 1);
 ok('面板无 ⚙ 独立设置入口(已收进 Preferences)', (await page.locator('.ai-cfg-btn').count()) === 0);
@@ -68,6 +81,8 @@ await page.keyboard.press('Escape');
 
 // ---- 4. 编辑器画布不显示机器人名牌(设计正确:编辑器显示路径不显示实时位姿) ----
 // 名牌只出现在主画布/回放/3D——编辑器画布是编排视图
+await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
+await page.locator('.editor-bar').waitFor();
 ok('编辑器无名牌(设计正确)', (await page.locator('.robot-nameplate').count()) === 0);
 await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click(); // 退出编辑=侧栏切页
 

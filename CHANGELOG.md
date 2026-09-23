@@ -4,6 +4,11 @@
 
 User-facing version history. Format: one `## <version> (date)` section per release; the release script takes the newest section as the in-app update note.
 
+## 0.2.2-pre (unreleased — next preview)
+
+- **AI agent taken off the surface**: the sidebar entry, the assistant drawer and the "AI Assistant" preferences category are hidden behind one flag (`apps/console/src/aiFeature.ts`, ADR-0027). Nothing was deleted — the implementation, its keys isolation and its smoke coverage stay in the tree, and flipping one constant brings the feature back
+- **Editor/timeline pointer fix**: waypoint dragging and seek now map the pointer through the SVG's own transform instead of its bounding box, so clicks land where they look on letterboxed (non-1:1) canvases
+
 ## 0.2.1-pre (first preview-channel pre-release)
 
 - **Dual update channels**: choose "Latest (stable)" or "Preview (pre-release)" in Settings

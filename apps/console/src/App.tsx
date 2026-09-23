@@ -1,6 +1,7 @@
 import { WorkspaceSidebar, ProjectOverview, type WorkspacePage } from './Workspace';
 import { toChoreoTraj, toPathPlannerPath, toGhostAuto } from './pathExport';
 import { AiPanel } from './AiPanel';
+import { aiUiEnabled } from './aiFeature';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_FOOTPRINT, upgradeToFourElements, validateFourElements, emptyAudioTrack, emptyVideoTrack, defaultPerimeterPaths } from '@ghpaths/field-model';
 import { simTopology, type MultiDsRobotStatus } from '@ghpaths/show-protocol';
@@ -289,7 +290,8 @@ export function App() {
   const [prefsOpen, setPrefsOpen] = useState(false);
   /** 静态障碍编辑模式（§9.3） */
   const [obstacleMode, setObstacleMode] = useState(false);
-  /** AI 助手面板（§10.18 v1.17） */
+  /** AI 助手面板（§10.18 v1.17）——界面开关见 aiFeature.ts:默认关,入口不渲染 */
+  const aiUiOnStage = aiUiEnabled();
   const [aiOpen, setAiOpen] = useState(false);
   /** agent 面板高度（拖拽顶边把手调整;null = 满高） */
   const [aiPanelH, setAiPanelH] = useState<number | null>(() => {
@@ -1853,8 +1855,9 @@ export function App() {
       )}
       {firstRun && <FirstRunGuide onClose={() => setFirstRun(false)} />}
       </div>
-      {/* AI 侧栏（2026-08-30 重做:入口纯图标;顶边拖拽把手可上下调整对话区高度,高度记忆） */}
-      {aiOpen && (
+      {/* AI 侧栏（2026-08-30 重做:入口纯图标;顶边拖拽把手可上下调整对话区高度,高度记忆）
+          2026-09-23 用户指令:界面入口整体撤下（aiFeature 开关）——抽屉与 AiPanel 代码原样保留 */}
+      {aiUiOnStage && aiOpen && (
         <aside
           className="ai-drawer"
           role="dialog"
