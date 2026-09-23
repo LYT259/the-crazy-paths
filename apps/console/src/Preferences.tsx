@@ -6,6 +6,7 @@ import { persistedSet } from './appStorage';
 import { setUnitPref, useUnitPref } from './unitPref';
 import { setUpdateChannel, useUpdateChannel } from './updateChannel';
 import { AiProviderSettings } from './AiProviderSettings';
+import { aiUiEnabled } from './aiFeature';
 import { setThemePref, useThemePref } from './themePref';
 import { setDryTest, useDryTest } from './dryTest';
 import { FieldMapDialog } from './FieldMapDialog';
@@ -16,7 +17,9 @@ import './preferences.css';
 
 const FIELD_PREF_KEY = 'ghpaths.defaultField';
 type Section = 'general' | 'field' | 'safety' | 'ai' | 'updates';
-const SECTIONS: Section[] = ['general', 'field', 'safety', 'ai', 'updates'];
+// AI 助手分组随入口开关一并撤下（aiFeature.ts:恢复只需改那一行）
+const SECTIONS: Section[] = (['general', 'field', 'safety', 'ai', 'updates'] as Section[])
+  .filter((s) => s !== 'ai' || aiUiEnabled());
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 function readFieldPref(): string {

@@ -15,7 +15,7 @@
 - **Show safety**: spacebar global e-stop (system-wide, works even when unfocused), dry-test lock (locks every enable path during bench work), **first-enable safety ladder** (P1 5% → P2 25% → P3 100% progressive unlock with an unlock ceremony), multi-DS watchdog, three-layer motion gating (no motor objects in code + FPGA hard gate + DS permission chain)
 - **Preflight panel**: itemized readiness checks before a show (online / at-start / battery / disk / collisions / recording)
 - **Record & replay**: full-show recording, frame-by-frame replay, two-take comparison, export to JSONL / CSV / WPILOG / show report
-- **AI agent**: built-in assistant (bring your own key; OpenAI / Claude / DeepSeek / Zhipu / Kimi), multi-session threads, four permission tiers (Read only / Auto / YOLO / Full access) operating the app through a controlled tool layer — e-stop/enable/show-start are hard-coded out of reach for every tier
+- **AI agent** *(currently shipped dark — see ADR-0027)*: built-in assistant (bring your own key; OpenAI / Claude / DeepSeek / Zhipu / Kimi), multi-session threads, four permission tiers (Read only / Auto / YOLO / Full access) operating the app through a controlled tool layer — e-stop/enable/show-start are hard-coded out of reach for every tier. The UI entry points are hidden by `apps/console/src/aiFeature.ts`; the implementation stays in the tree and under the smoke gate, and flipping one constant brings it back
 - **Light/dark themes** (follow system), Simplified/Traditional Chinese + English UI, in-app auto-update
 
 ## Install (macOS · Apple Silicon)

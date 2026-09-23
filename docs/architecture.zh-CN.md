@@ -37,8 +37,8 @@
 
 | 模块 | 位置 | 职责 | 对外契约 |
 |---|---|---|---|
-| 演控台 UI | `apps/console` | 2D/3D/编辑三视图、遥测图表+数值表+Topic 浏览器、录制回放（倍速/逐帧/对比/机构曲线）、WPILOG/CSV/演出报告导出、i18n 三语言、场地地图管理（赛季内置+用户导入）、队形模板库+平滑、事件标记→机构动作、演出预检+遥测数值表、演出模式锁、排练速度缩放/打点笔记/一键回位、静态障碍+OBB-SAT 碰撞、规划偏差、崩溃恢复、ChatGPT 式更新、首启向导 | — |
-| NT 接入层 | `packages/nt-link` | 连 6 机器人收 pose/health/mech/componentPoses/hardware/RTT、发命令/时钟 | `NtLink` 接口（UI 只认它） |
+| 演控台 UI | `apps/console` | 2D/3D/编辑三视图、遥测图表+数值表+Topic 浏览器、录制回放（倍速/逐帧/对比/机构曲线）、WPILOG/CSV/演出报告导出、i18n 三语言、场地地图管理（赛季内置+用户导入）、队形模板库+平滑、事件标记→机构动作、演出预检+遥测数值表、演出模式锁、排练速度缩放/打点笔记/一键回位、静态障碍+OBB-SAT 碰撞、规划偏差、崩溃恢复、ChatGPT 式更新、首启向导。应用内 AI 助手（ADR-0018）**暗发布**：`src/aiFeature.ts` 一处开关撤下侧栏入口、AI 抽屉与偏好设置分组，`AiPanel.tsx`/`aiAssistant.ts` 实现原样保留并继续被冒烟门禁覆盖（ADR-0027） | — |
+| NT 接入层 | `packages/nt-link` | 连演控机队（需求 4–6 台;sim 拓扑预留 9001–9009 号段,`--count/--base-team` 可调）收 pose/health/mech/componentPoses/hardware/RTT、发命令/时钟 | `NtLink` 接口（UI 只认它） |
 | 演出协议 | `packages/show-protocol` | topic 命名、消息类型（Pose/Health/Mech/ComponentPoses/Hardware/ShowClock/ShowCommand/LogRecord 含 note 行）、时钟语义 | 纯类型，单一事实来源 |
 | 场地模型 | `packages/field-model` | 舞台/足迹/路径/围栏 + FieldMap（WPILib AprilTag 互转）+ 队形模板生成（出厂安全断言）+ OBB-SAT 碰撞 + Catmull-Rom 平滑 + 静态障碍 + 标注层 + 机器人档案 | 纯类型 + 纯函数 |
 | multi-DS | `packages/multi-ds` | DS 协议心跳、使能/急停 + **协议后端抽象**（DsBackend 接口;Systemcore 触发式轨道架构准备,§10.14） | 独立进程 + localhost WS 控制 API（:5899） |
@@ -47,7 +47,7 @@
 | AS 聚合转发 | `sim/aggregator` | 6 机 /ghpaths/ 前缀转发到单一 NT4 服务端（:15810）——AdvantageScope 一个实例看全场 | CLI |
 | 机器人代码 | `robot/` | roboRIO WPILib 2026：许可链/时钟/围栏 + ShowTrajectory（锚点精确限幅轨迹,ADR-0026）+ KinematicDrive + HardwareReporter（§10.15 RIO 型号/镜像上报） | show-protocol 的 NT topics |
 
-> **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/五组单元/robot gradle/**二十四套 GUI 冒烟 224 检查点**/~5min（全绿口径；套件一红就是 30s 超时下限，坏门禁实测 ~16min））——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
+> **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/五组单元/robot gradle/**二十四套 GUI 冒烟 228 检查点**/~5min（全绿口径；套件一红就是 30s 超时下限，坏门禁实测 ~16min））——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
 
 ## 端口一览
 
@@ -145,9 +145,10 @@ npm run release -- 0.1.1   # 构建+签名+latest.json+SHA256SUMS → dist/relea
 | 0024 | 演出工程文件四要素与验证巡边 |
 | 0025 | Linux 分发——.deb + AppImage 双格式与离线打包链路 |
 | 0026 | 机器人轨迹层自写（锚点梯形）——原 0009 撞号重编 |
+| 0027 | AI 助手界面暗发布——一个开关（`aiFeature.ts`），实现保留 |
 
 > **编号说明。** ADR-0009 曾由并行会话开出两份（2026-08-21 三工具对标甄别、2026-08-23 机器人轨迹层）；
 > 按 ADR 编号纪律，先合入 beta 者保号，后者自本版起为 **ADR-0026**。**ADR-0025** 与 `docs/linux/setup.md`
 > 由 Linux 开发机的 `feat/linux-stable-adapt` 分支写出，2026-09-18 移植入本仓库——那边只有中文原文，
 > 英文变体仍欠（全仓双语化口径的遗留项）；该分支尚带撞号重编前的 `0009-robot-trajectory-layer`，
-> 下次并枝时以本仓库 0026 为准、丢弃其重复件。下一个可用号：**0027**。
+> 下次并枝时以本仓库 0026 为准、丢弃其重复件。下一个可用号：**0028**。

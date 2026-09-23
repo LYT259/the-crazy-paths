@@ -42,7 +42,7 @@ During development there is also `sim/fake-robot` (plus `sim/aggregator`, an AS 
 
 | Module | Location | Responsibilities | External contract |
 |---|---|---|---|
-| Console UI | `apps/console` | 2D/3D/edit views, telemetry charts + value table + topic browser, record/replay (speed/frame-step/compare/mech curves), WPILOG/CSV/show-report export, 3-language i18n, field-map management (built-in seasons + user import), formation template library + smoothing, event markers → mech actions, show preflight + telemetry table, show-mode lock, rehearsal speed scaling / cue notes / one-click return, static obstacles + OBB-SAT collision, plan deviation, crash recovery, ChatGPT-style updates, first-run guide | — |
+| Console UI | `apps/console` | 2D/3D/edit views, telemetry charts + value table + topic browser, record/replay (speed/frame-step/compare/mech curves), WPILOG/CSV/show-report export, 3-language i18n, field-map management (built-in seasons + user import), formation template library + smoothing, event markers → mech actions, show preflight + telemetry table, show-mode lock, rehearsal speed scaling / cue notes / one-click return, static obstacles + OBB-SAT collision, plan deviation, crash recovery, ChatGPT-style updates, first-run guide. The in-app AI agent (ADR-0018) is **shipped dark**: `src/aiFeature.ts` hides the sidebar entry, the drawer and the Preferences category, while `AiPanel.tsx`/`aiAssistant.ts` stay implemented and covered by the smoke gate (ADR-0027) | — |
 | NT adapter | `packages/nt-link` | Connect the fleet (requirement 4–6; sim topology reserves the 9001–9009 band, `--count/--base-team` adjustable), receive pose/health/mech/componentPoses/hardware/RTT, send commands/clock | `NtLink` interface (the only one the UI knows) |
 | Show protocol | `packages/show-protocol` | Topic naming, message types (Pose/Health/Mech/ComponentPoses/Hardware/ShowClock/ShowCommand/LogRecord incl. note rows), clock semantics | Pure types, single source of truth |
 | Field model | `packages/field-model` | Stage/footprint/path/fence + FieldMap (WPILib AprilTag conversion) + formation template generation (safe-by-default assertions) + OBB-SAT collision + Catmull-Rom smoothing + static obstacles + annotation layer + robot profiles | Pure types + pure functions |
@@ -52,7 +52,7 @@ During development there is also `sim/fake-robot` (plus `sim/aggregator`, an AS 
 | AS aggregation forwarder | `sim/aggregator` | Forwards every robot's /ghpaths/ prefixes into a single NT4 server (:15810) — one AdvantageScope instance watches the whole field | CLI |
 | Robot code | `robot/` | roboRIO WPILib 2026: permission chain / clock / fence + ShowTrajectory (anchor-exact, limit-clamped trajectories, ADR-0026) + KinematicDrive + HardwareReporter (§10.15 RIO model/image reporting) | NT topics of show-protocol |
 
-> **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/five unit groups/robot gradle/**twenty-four GUI smoke suites, 224 checkpoints**/~5 min (green path; a red suite burns 30 s of timeouts each, so a broken gate reads ~16 min)) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
+> **Regression gate**: `npm run regression` runs the whole suite in one command (typecheck/build/five unit groups/robot gradle/**twenty-four GUI smoke suites, 228 checkpoints**/~5 min (green path; a red suite burns 30 s of timeouts each, so a broken gate reads ~16 min)) — the beta-verification and stable-promotion bar of the two-stage discipline. `npm run release -- <version>` ships a release (signing + latest.json + SHA256SUMS).
 
 ## Port map
 
@@ -150,6 +150,7 @@ npm run release -- 0.1.1   # build + sign + latest.json + SHA256SUMS → dist/re
 | 0024 | Show-file four elements and the pre-show perimeter check |
 | 0025 | Linux distribution — .deb + AppImage, offline-capable packaging chain |
 | 0026 | Write our own robot trajectory layer (anchor-trapezoid) — renumbered from a 0009 collision |
+| 0027 | AI agent UI shipped dark — one feature flag (`aiFeature.ts`), implementation kept |
 
 > **Numbering notes.** ADR-0009 was issued twice on parallel sessions (feature-parity triage 2026-08-21
 > and the robot trajectory layer 2026-08-23); per the ADR discipline the first-merged one keeps the
@@ -157,4 +158,4 @@ npm run release -- 0.1.1   # build + sign + latest.json + SHA256SUMS → dist/re
 > Linux dev machine's `feat/linux-stable-adapt` branch and ported into this repository on 2026-09-18 — they
 > exist there in Chinese only, so the English variants are still owed under the repo-wide bilingual pass.
 > That branch still carries the pre-renumber duplicate `0009-robot-trajectory-layer`; when the branches next
-> merge, keep ADR-0026 here and drop theirs. Next free number: **0027**.
+> merge, keep ADR-0026 here and drop theirs. Next free number: **0028**.
