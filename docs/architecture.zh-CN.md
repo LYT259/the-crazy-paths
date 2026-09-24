@@ -37,7 +37,7 @@
 
 | 模块 | 位置 | 职责 | 对外契约 |
 |---|---|---|---|
-| 演控台 UI | `apps/console` | 2D/3D/编辑三视图、遥测图表+数值表+Topic 浏览器、录制回放（倍速/逐帧/对比/机构曲线）、WPILOG/CSV/演出报告导出、**九语言 i18n**（zh-CN/zh-TW/en-US/es-MX/fr-CA/tr-TR/pt-BR/he-IL/ja-JP；注册表 `src/langs.ts`，语言列表按英文名 A→Z 排、各语言显示自称，he-IL 经 `dir=rtl` + CSS 逻辑属性镜像——ADR-0008 + ADR-0028）、场地地图管理（赛季内置+用户导入）、队形模板库+平滑、事件标记→机构动作、演出预检+遥测数值表、演出模式锁、排练速度缩放/打点笔记/一键回位、静态障碍+OBB-SAT 碰撞、规划偏差、崩溃恢复、ChatGPT 式更新、首启向导。应用内 AI 助手（ADR-0018）**暗发布**：`src/aiFeature.ts` 一处开关撤下侧栏入口、AI 抽屉与偏好设置分组，`AiPanel.tsx`/`aiAssistant.ts` 实现原样保留并继续被冒烟门禁覆盖（ADR-0027） | — |
+| 演控台 UI | `apps/console` | 2D/3D/编辑三视图、遥测图表+数值表+Topic 浏览器、录制回放（倍速/逐帧/对比/机构曲线）、WPILOG/CSV/演出报告导出、**十语言 i18n**（zh-CN/zh-TW/zh-HK/en-US/es-MX/fr-CA/tr-TR/pt-BR/he-IL/ja-JP；注册表 `src/langs.ts`，语言列表按英文名 A→Z 排、各语言显示自称，he-IL 经 `dir=rtl` + CSS 逻辑属性镜像——ADR-0008 + ADR-0028）。两份繁体**运行时从简体派生**：各走本地字形标准（`cn→tw` / `cn→hk`）+ 共享词表与分区覆写（`traditional.ts`）；澳门（`zh-MO`）不单开 locale，就近并入 zh-HK、场地地图管理（赛季内置+用户导入）、队形模板库+平滑、事件标记→机构动作、演出预检+遥测数值表、演出模式锁、排练速度缩放/打点笔记/一键回位、静态障碍+OBB-SAT 碰撞、规划偏差、崩溃恢复、ChatGPT 式更新、首启向导。应用内 AI 助手（ADR-0018）**暗发布**：`src/aiFeature.ts` 一处开关撤下侧栏入口、AI 抽屉与偏好设置分组，`AiPanel.tsx`/`aiAssistant.ts` 实现原样保留并继续被冒烟门禁覆盖（ADR-0027） | — |
 | NT 接入层 | `packages/nt-link` | 连演控机队（需求 4–6 台;sim 拓扑预留 9001–9009 号段,`--count/--base-team` 可调）收 pose/health/mech/componentPoses/hardware/RTT、发命令/时钟 | `NtLink` 接口（UI 只认它） |
 | 演出协议 | `packages/show-protocol` | topic 命名、消息类型（Pose/Health/Mech/ComponentPoses/Hardware/ShowClock/ShowCommand/LogRecord 含 note 行）、时钟语义 | 纯类型，单一事实来源 |
 | 场地模型 | `packages/field-model` | 舞台/足迹/路径/围栏 + FieldMap（WPILib AprilTag 互转）+ 队形模板生成（出厂安全断言）+ OBB-SAT 碰撞 + Catmull-Rom 平滑 + 静态障碍 + 标注层 + 机器人档案 | 纯类型 + 纯函数 |
@@ -47,7 +47,7 @@
 | AS 聚合转发 | `sim/aggregator` | 6 机 /ghpaths/ 前缀转发到单一 NT4 服务端（:15810）——AdvantageScope 一个实例看全场 | CLI |
 | 机器人代码 | `robot/` | roboRIO WPILib 2026：许可链/时钟/围栏 + ShowTrajectory（锚点精确限幅轨迹,ADR-0026）+ KinematicDrive + HardwareReporter（§10.15 RIO 型号/镜像上报） | show-protocol 的 NT topics |
 
-> **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/五组单元/robot gradle/**二十四套 GUI 冒烟 243 检查点**/~5min（全绿口径；套件一红就是 30s 超时下限，坏门禁实测 ~16min））——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
+> **回归门槛**：`npm run regression` 一条命令跑全套（typecheck/build/五组单元/robot gradle/**二十四套 GUI 冒烟 246 检查点**/~5min（全绿口径；套件一红就是 30s 超时下限，坏门禁实测 ~16min））——两段式纪律的 beta 验证与升 stable 门槛。`npm run release -- <版本>` 发版（签名+latest.json+SHA256SUMS）。
 
 ## 端口一览
 
