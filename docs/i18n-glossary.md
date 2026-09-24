@@ -102,6 +102,11 @@ Terms the first translation round had to decide (glossary was silent) — keep t
 | 默认舞台（内置场名） | Default stage 12×8m | Escenario predeterminado 12×8m | Scène par défaut 12×8m | Varsayılan sahne 12×8m | Palco padrão 12×8m | במה ברירת מחדל 12×8m | デフォルト ステージ 12×8m |
 | 电池 | Batt | Batería | Batterie | Akü | Bateria | סוללה | バッテリー |
 
+Punctuation as shipped: `fr-CA` keeps the French space before `:` `;` `!` `?` (Quebec
+typography, applied consistently across the pack); other packs use plain ASCII spacing.
+Turkish uses the circumflex where it changes reading (`tezgâh`, not `tezgah`) and ’ after
+suffixes (`Tercihler’den`).
+
 Notes: `fr-CA` renders 场地 as **scène** (not *terrain*) so the default-stage and field-map
 wording stay coherent; `tr-TR` uses ’ after suffixes (Tercihler’den, WPILOG’u); `he-IL`
 adjectives agree with the feminine head noun (חשיבה מהירה/רגילה/מעמיקה); `ja-JP` avoids

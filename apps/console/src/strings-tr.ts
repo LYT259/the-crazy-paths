@@ -149,7 +149,7 @@ export const TR: Strings = {
   sbUnit: 'Birim',
   sbAppearance: 'Görünüm',
   drySection: 'Kuru test kilidi',
-  dryHintOn: 'Tezgah testinde koruma: gösteriyi başlatma, kurulum provası, otomatik dönüş ve tek tek Enable kilitlidir; acil durdurma her zaman çalışır',
+  dryHintOn: 'Tezgâh testinde koruma: gösteriyi başlatma, kurulum provası, otomatik dönüş ve tek tek Enable kilitlidir; acil durdurma her zaman çalışır',
   dryOn: 'Açık',
   dryOff: 'Kapalı',
   dryBadge: 'Kuru test',
