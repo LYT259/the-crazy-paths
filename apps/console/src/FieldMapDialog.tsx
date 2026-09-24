@@ -7,6 +7,7 @@
  *  - 恢复默认舞台
  */
 import { useEffect, useRef, useState } from 'react';
+import { fieldDisplayName } from './fieldName';
 import { useI18n } from './i18n';
 import { BUILTIN_FIELDS, type FieldMapApi } from './useFieldMap';
 
@@ -118,7 +119,7 @@ export function FieldMapDialog({ fieldMap, open: openProp, onClose }: {
             <h2>{S.fmTitle}</h2>
             <p className="prefs-section">{S.fmCurrent}</p>
             <p className="field-info">
-              {map.name} · {S.fmSize(map.sizeM.widthM, map.sizeM.depthM)} · {S.fmTags(map.tags.length)} ·{' '}
+              {fieldDisplayName(S, map)} · {S.fmSize(map.sizeM.widthM, map.sizeM.depthM)} · {S.fmTags(map.tags.length)} ·{' '}
               {map.image ? S.fmImageYes : S.fmImageNo}
             </p>
             {BUILTIN_FIELDS.length > 0 && (
@@ -127,7 +128,7 @@ export function FieldMapDialog({ fieldMap, open: openProp, onClose }: {
                 <div className="prefs-options">
                   {BUILTIN_FIELDS.map((b) => (
                     <button key={b.map.id} onClick={() => { fieldMap.applyBuiltin(b.map); setMsg(null); }}>
-                      {b.map.name} · {S.fmApply}
+                      {fieldDisplayName(S, b.map)} · {S.fmApply}
                     </button>
                   ))}
                 </div>

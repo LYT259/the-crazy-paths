@@ -16,7 +16,7 @@
 - **Preflight panel**: itemized readiness checks before a show (online / at-start / battery / disk / collisions / recording)
 - **Record & replay**: full-show recording, frame-by-frame replay, two-take comparison, export to JSONL / CSV / WPILOG / show report
 - **AI agent** *(currently shipped dark — see ADR-0027)*: built-in assistant (bring your own key; OpenAI / Claude / DeepSeek / Zhipu / Kimi), multi-session threads, four permission tiers (Read only / Auto / YOLO / Full access) operating the app through a controlled tool layer — e-stop/enable/show-start are hard-coded out of reach for every tier. The UI entry points are hidden by `apps/console/src/aiFeature.ts`; the implementation stays in the tree and under the smoke gate, and flipping one constant brings it back
-- **Light/dark themes** (follow system), Simplified/Traditional Chinese + English UI, in-app auto-update
+- **Light/dark themes** (follow system), **nine-language UI** (简体中文 · 繁體中文 · English · Español · Français · Türkçe · Português · עברית · 日本語, auto-detected and switchable in Settings), in-app auto-update
 
 ## Install (macOS · Apple Silicon)
 

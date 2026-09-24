@@ -6,6 +6,7 @@ User-facing version history. Format: one `## <version> (date)` section per relea
 
 ## 0.2.2-pre (unreleased — next preview)
 
+- **Nine languages**: Spanish (Latin America), French (Canada), Turkish, Portuguese (Brazil), Hebrew and Japanese join 简体中文 / 繁體中文 / English — auto-detected from the system (region first, then base language, English as fallback) and switchable in Settings. The language list shows each language in its own script, ordered A→Z by its English name so the order never shifts when you switch; Hebrew runs a fully mirrored right-to-left layout while the field, the 3D view and the timeline keep their coordinate conventions (ADR-0028)
 - **AI agent taken off the surface**: the sidebar entry, the assistant drawer and the "AI Assistant" preferences category are hidden behind one flag (`apps/console/src/aiFeature.ts`, ADR-0027). Nothing was deleted — the implementation, its keys isolation and its smoke coverage stay in the tree, and flipping one constant brings the feature back
 - **Editor/timeline pointer fix**: waypoint dragging and seek now map the pointer through the SVG's own transform instead of its bounding box, so clicks land where they look on letterboxed (non-1:1) canvases
 
