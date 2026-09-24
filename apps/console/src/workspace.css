@@ -1,6 +1,6 @@
 /* Solid native-style materials. No blur, filters, perpetual UI motion or new runtime. */
 .workflow-app { --sidebar-width: 196px; font-size: 13px; line-height: 1.45; }
-.workspace-sidebar { width: var(--sidebar-width); flex: none; display: flex; flex-direction: column; padding: 26px 12px 12px; border-right: 1px solid var(--border); background: var(--bg-deep); min-height: 0; }
+.workspace-sidebar { width: var(--sidebar-width); flex: none; display: flex; flex-direction: column; padding: 26px 12px 12px; border-inline-end:  1px solid var(--border); background: var(--bg-deep); min-height: 0; }
 .tauri-shell .workspace-sidebar { padding-top: 52px; }
 .workspace-brand { display: flex; align-items: center; gap: 11px; padding: 0 12px 32px; }
 .workspace-brand strong { display: block; font-size: 16px; font-weight: 650; letter-spacing: -.35px; }
@@ -14,10 +14,10 @@
 .workspace-nav .rail-btn:disabled { opacity: .4; }
 .workspace-sidebar-bottom { margin-top: auto; padding-top: 28px; }
 .sidebar-caption { margin: 0 12px 6px; font-size: 11px; font-weight: 600; letter-spacing: .025em; color: var(--text-dim); }
-.sidebar-tool { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 12px; font-size: 12px; text-align: left; color: var(--text-dim); }
-.sidebar-tool kbd { margin-left: auto; font-size: 11px; font-family: inherit; color: var(--text-faint); }
+.sidebar-tool { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 12px; font-size: 12px; text-align: start; color: var(--text-dim); }
+.sidebar-tool kbd { margin-inline-start:  auto; font-size: 11px; font-family: inherit; color: var(--text-faint); }
 .sidebar-fleet { margin: 18px 10px 0; padding-top: 14px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
-.sidebar-fleet b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sidebar-fleet b { margin-inline-start:  auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .connection-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); flex: none; }
 .connection-dot[data-connected='true'] { background: var(--ok); }
 .workflow-app .app-col { padding: 0; overflow: hidden; min-height: 0; }
@@ -25,7 +25,7 @@
 .workspace-heading { min-width: 0; }
 .workspace-heading h1 { margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.55px; font-weight: 650; }
 .workspace-heading p { margin: 6px 0 0; color: var(--text-dim); font-size: 12px; }
-.workspace-header-actions { margin-left: auto; display: flex; flex: none; gap: 7px; }
+.workspace-header-actions { margin-inline-start:  auto; display: flex; flex: none; gap: 7px; }
 .workflow-app .workspace-header-actions button { background: var(--bg-panel); border: 1px solid var(--border); height: 30px; border-radius: 6px; padding: 0 10px; }
 .workflow-app .workspace-content { flex: 1 1 0; min-height: 0; overflow: auto; padding: 26px 28px; }
 .workflow-app .workspace-content.editor-content { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
@@ -33,7 +33,7 @@
 .workflow-app .session-transport button { height: 30px; font-size: 12px; border-radius: 6px; }
 .session-transport .rh-speed { display: inline-flex; gap: 6px; align-items: center; color: var(--text-dim); font-size: 12px; margin: 0; }
 .session-transport .rh-speed select { width: auto; min-width: 63px; font-size: 12px; padding: 3px 6px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; }
-.workflow-app .global-estop { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--bad); border: 1px solid var(--bad-border); padding: 0 10px; margin-left: 4px; height: 32px; }
+.workflow-app .global-estop { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--bad); border: 1px solid var(--bad-border); padding: 0 10px; margin-inline-start:  4px; height: 32px; }
 .global-estop kbd { font-family: inherit; font-size: 9px; color: var(--text-dim); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; }
 .estop-symbol { width: 9px; height: 9px; border-radius: 2px; background: var(--bad); }
 .project-overview { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: 22px; align-items: start; }
@@ -54,11 +54,11 @@
 .project-steps h2, .project-media h2, .rehearsal-panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
 .project-steps ol { list-style: none; margin: 0; padding: 0; }
 .project-steps li + li { border-top: 1px solid var(--border); }
-.project-steps li button { padding: 14px 0; display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; border-radius: 0; }
+.project-steps li button { padding: 14px 0; display: flex; width: 100%; align-items: center; gap: 12px; text-align: start; border-radius: 0; }
 .step-number { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; color: var(--text-dim); flex: none; }
 .project-steps strong { display: block; font-size: 12px; font-weight: 550; }
 .project-steps small { display: block; color: var(--text-dim); margin-top: 3px; font-size: 11px; }
-.step-arrow { color: var(--text-dim); margin-left: auto; font-size: 20px; }
+.step-arrow { color: var(--text-dim); margin-inline-start:  auto; font-size: 20px; }
 .section-note { font-size: 12px; line-height: 1.6; color: var(--text-dim); margin: 8px 0 0; }
 .project-media { grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1.6fr; gap: 28px; }
 .project-media h2 { margin-bottom: 4px; }
@@ -77,12 +77,12 @@
 .workflow-app .show-timeline { flex: none; max-height: 170px; overflow: auto; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 0; }
 .workflow-app .show-timeline .timeline-svg { display: block; height: auto; min-height: 48px; max-height: none; width: 100%; }
 .workflow-app .local-preview { flex: none; padding: 9px 0; margin: 0; gap: 5px; border-bottom: 1px solid var(--border); min-height: 44px; }
-.local-preview-label { color: var(--text-dim); font-size: 11px; margin-right: 4px; }
+.local-preview-label { color: var(--text-dim); font-size: 11px; margin-inline-end:  4px; }
 .local-preview .vsep { display: none; }
 .local-preview button { border: 1px solid var(--border); background: var(--bg-panel); min-height: 28px; }
-.local-preview .pv-readout { margin-left: auto; font-size: 11px; color: var(--text-dim); }
+.local-preview .pv-readout { margin-inline-start:  auto; font-size: 11px; color: var(--text-dim); }
 .editor-guidance { margin: 8px 0 0; font-size: 11px; color: var(--text-dim); line-height: 1.5; flex: none; }
-.editor-inspector { border-left: 1px solid var(--border); background: var(--bg-panel); padding: 19px 16px; overflow: auto; min-height: 0; }
+.editor-inspector { border-inline-start:  1px solid var(--border); background: var(--bg-panel); padding: 19px 16px; overflow: auto; min-height: 0; }
 .editor-inspector h2 { font-size: 13px; margin: 0; font-weight: 600; }
 .inspector-selection { color: var(--text-dim); margin: 5px 0 17px; font-size: 12px; }
 .inspector-group { padding: 15px 0; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -98,12 +98,12 @@
 .inspector-export { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .editor-inspector .wp-event-editor { display: flex; flex-direction: column; align-items: stretch; padding: 12px 0; margin: 0; background: none; border-top: 1px solid var(--border); }
 .editor-inspector .wp-event-editor label { display: flex; justify-content: space-between; font-size: 12px; }
-.inspector-next { width: 100%; text-align: left; border: 1px solid var(--border); font-size: 12px; padding: 8px; margin-top: 18px; }
+.inspector-next { width: 100%; text-align: start; border: 1px solid var(--border); font-size: 12px; padding: 8px; margin-top: 18px; }
 .workflow-app .workspace-content > .stage-wrap:not(.big) { margin-top: 12px; }
 .workflow-app .stage-wrap:not(.big) .stage, .workflow-app .stage-wrap:not(.big) .stage3d-wrap { height: max(260px, calc(100vh - 240px)); }
 .workflow-app .preflight { margin: 0; padding: 20px; background: var(--bg-panel); border-radius: 10px; border: 1px solid var(--border); }
 .rehearsal-panel { display: flex; align-items: center; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 10px; margin: 18px 0; background: var(--bg-panel); }
-.rehearsal-panel > div { margin-right: auto; }
+.rehearsal-panel > div { margin-inline-end:  auto; }
 .rehearsal-panel h2 { margin: 0; }
 .rehearsal-panel button { border: 1px solid var(--border); }
 .diagnostic-details { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
@@ -141,7 +141,7 @@
   .project-steps ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
   .project-steps li:nth-child(2) { border-top: none; }
   .session-transport .badge { font-size: 11px; }
-  .session-transport .rh-speed { margin-left: auto; }
+  .session-transport .rh-speed { margin-inline-start:  auto; }
   .workflow-app .session-transport { gap: 5px; padding: 8px 12px; }
   .global-estop kbd { display: none; }
 }

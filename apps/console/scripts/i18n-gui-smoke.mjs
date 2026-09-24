@@ -1,7 +1,8 @@
 /**
- * i18n GUI 冒烟（playwright-core + 系统 Chrome,headless）——ADR-0008 §8.7 骨架验证。
- * 覆盖：默认跟随系统（en-US 环境）→ ⌘, 开 Preferences → 三语言切换即时生效 →
- *       localStorage 持久化（reload 保持）→ 跟随系统恢复 → Esc 关闭。
+ * i18n GUI 冒烟（playwright-core + 系统 Chrome,headless）——ADR-0008 骨架 + ADR-0028 九语扩展。
+ * 覆盖：默认跟随系统 → ⌘, 开 Preferences → 逐语言切换即时生效（含六门新语言与 he-IL RTL 镜像）
+ *       → 语言列表口径（跟随系统钉顶 + 英文名 A→Z + 自称显示）→ 检测链（精确 region→主语言→en-US）
+ *       → localStorage 持久化（reload 保持）→ 跟随系统恢复 → Esc 关闭。
  * 运行：node scripts/i18n-gui-smoke.mjs（需 dev server 在 5173）
  */
 import { launchChromium } from './smoke-browser.mjs';
@@ -70,6 +71,49 @@ ok('Esc 关闭 Preferences', !(await dialog.isVisible().catch(() => false)));
 // ---- 7. 侧栏偏好设置按钮打开（Workspace 重构:⚙ 随侧栏工具区） ----
 await page.locator('.prefs-btn').click();
 ok('侧栏偏好设置按钮打开 Preferences', await dialog.isVisible());
+
+// ---- 8. 语言列表口径（ADR-0028）：「跟随系统」钉顶 + 其余按英文名 A→Z 显示自称 ----
+const ORDER = ['简体中文', '繁體中文', 'English', 'Français (Canada)', 'עברית', '日本語', 'Português (Brasil)', 'Español (América Latina)', 'Türkçe'];
+// 通用分节里有多个 radiogroup（语言/主题）——按"含简体中文"锁定语言那一组（自称不随界面语言变）
+const langGroup = dialog.locator('.settings-choices').filter({ hasText: '简体中文' }).first();
+const choiceTexts = (await langGroup.locator('.settings-choice').allTextContents()).map((t) => t.trim());
+ok(`语言列表 ${ORDER.length} 项 + 跟随系统钉顶`,
+  choiceTexts.length === ORDER.length + 1 && choiceTexts.slice(1).join('|') === ORDER.join('|') && !ORDER.includes(choiceTexts[0]),
+  choiceTexts.join(' | '));
+
+// ---- 9. 六门新语言逐个切换：即时生效、lang 属性正确、无简体中文残留、he-IL 走 RTL ----
+const HAN = /[一-鿿]/;
+const railText = async () => ((await page.locator('.workspace-nav .rail-btn').nth(1).textContent()) ?? '').trim();
+for (const [endonym, code, dir] of [
+  ['Español (América Latina)', 'es-MX', 'ltr'], ['Français (Canada)', 'fr-CA', 'ltr'],
+  ['Türkçe', 'tr-TR', 'ltr'], ['Português (Brasil)', 'pt-BR', 'ltr'],
+  ['עברית', 'he-IL', 'rtl'], ['日本語', 'ja-JP', 'ltr'],
+]) {
+  await dialog.locator('.settings-choice', { hasText: endonym }).click();
+  const gotLang = await page.evaluate(() => document.documentElement.lang);
+  const gotDir = await page.evaluate(() => document.documentElement.dir);
+  const rail = await railText();
+  const title = await dialog.locator('.settings-titlebar h2').textContent();
+  ok(`${code}:切换生效（${rail} / ${(title ?? '').trim()}）`, gotLang === code && (gotDir || 'ltr') === dir && !!rail && rail !== '机器' && rail !== '機器'
+    && (code === 'ja-JP' || !HAN.test(rail)), `lang=${gotLang} dir=${gotDir} rail="${rail}"`);
+  if (dir === 'rtl') {
+    const box = await page.locator('.workspace-sidebar').boundingBox();
+    ok('he-IL:侧栏镜像到右侧（RTL 生效）', !!box && (box?.x ?? 0) > 600, `sidebar.x=${box?.x}`);
+  }
+}
+await page.keyboard.press('Escape');
+
+// ---- 10. 检测链：精确 region → 主语言 → en-US 兜底（新语境,不共享 localStorage） ----
+for (const [locale, want] of [['es-MX', 'es-MX'], ['es-AR', 'es-MX'], ['fr-FR', 'fr-CA'], ['he-IL', 'he-IL'], ['ja-JP', 'ja-JP'], ['tr', 'tr-TR'], ['de-DE', 'en-US']]) {
+  const probeCtx = await browser.newContext({ locale });
+  const probe = await probeCtx.newPage();
+  await probe.goto(BASE);
+  await probe.waitForLoadState('domcontentloaded');
+  await probe.locator('.workspace-nav').waitFor();
+  const got = await probe.evaluate(() => document.documentElement.lang);
+  ok(`检测链:${locale} → ${want}`, got === want, `got=${got}`);
+  await probeCtx.close();
+}
 
 await browser.close();
 console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);

@@ -188,6 +188,7 @@ body {
 }
 
 /* overlay 标题栏:红绿灯 x=76 悬于 header 左端（§1a）,header 让出灯组宽度 */
+/* 物理左：macOS 交通灯区（窗口按钮不随 RTL 翻），故此处刻意不用逻辑属性 */
 .tauri-shell header { padding-left: 70px; }
 
 header {
@@ -372,7 +373,7 @@ button:disabled {
   color: var(--ok);
   font-size: 12px;
   min-width: 34px;
-  text-align: right;
+  text-align: end;
 }
 
 .stage-wrap {
@@ -545,7 +546,7 @@ button:disabled {
   align-items: center;
   gap: 2px 6px;
   background: none;
-  border-left: 1px solid var(--border);
+  border-inline-start:  1px solid var(--border);
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   padding: 6px 20px 6px 10px;
@@ -647,8 +648,8 @@ button:disabled {
 }
 
 .chart-card + .chart-card {
-  border-left: 1px solid var(--border);
-  padding-left: 12px;
+  border-inline-start:  1px solid var(--border);
+  padding-inline-start:  12px;
 }
 
 .chart-title {
@@ -1160,7 +1161,7 @@ button:disabled {
 .replay-speed {
   display: inline-flex;
   gap: 2px;
-  margin-left: 4px;
+  margin-inline-start:  4px;
   border-radius: 8px;
   padding: 2px;
   background: var(--seg-track);
@@ -1209,7 +1210,7 @@ button:disabled {
 .pv-readout {
   font-size: 12px;
   color: var(--text-dim);
-  margin-left: 6px;
+  margin-inline-start:  6px;
 }
 
 /* 回放对比幽灵（第二场录像叠加） */
@@ -1289,7 +1290,7 @@ button:disabled {
 .mech-robot-select {
   position: absolute;
   top: 10px;
-  right: 10px;
+  inset-inline-end:  10px;
   font: inherit;
   font-size: 12px;
   background: var(--bg-elev);
@@ -1379,7 +1380,7 @@ li.pf-warn { background: var(--warn-soft); }
 }
 
 .firstrun-list b {
-  margin-right: 6px;
+  margin-inline-end:  6px;
 }
 
 /* 安全走廊可视化（编辑器） */
@@ -1415,7 +1416,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 .rh-speed {
   display: inline-flex;
   gap: 3px;
-  margin-left: 4px;
+  margin-inline-start:  4px;
   align-items: center;
 }
 
@@ -1508,7 +1509,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 .telemetry-table th,
 .telemetry-table td {
-  text-align: left;
+  text-align: start;
   padding: 2px 8px;
   border-bottom: 1px solid var(--bg-elev);
 }
@@ -1543,7 +1544,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 .topic-browser td,
 .topic-browser th {
-  text-align: left;
+  text-align: start;
   padding: 2px 8px;
   border-bottom: 1px solid var(--bg-elev);
 }
@@ -1565,7 +1566,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 }
 
 .crash-recover button {
-  margin-left: auto;
+  margin-inline-start:  auto;
   white-space: nowrap;
 }
 
@@ -1618,8 +1619,8 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 .pe-group {
   display: inline-flex;
   gap: 3px;
-  border-left: 1px solid var(--accent-border);
-  padding-left: 6px;
+  border-inline-start:  1px solid var(--accent-border);
+  padding-inline-start:  6px;
 }
 
 .ai-input-row {
@@ -1843,7 +1844,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 .ai-menu {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  inset-inline-start:  0;
   z-index: 41;
   min-width: 176px;
   max-height: 300px;
@@ -1870,7 +1871,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 }
 
 .ai-menu button {
-  text-align: left;
+  text-align: start;
   padding: 6px 10px;
   border-radius: 6px;
   font-size: 12.5px;
@@ -1892,7 +1893,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 }
 
 .ai-menu-check {
-  margin-left: auto;
+  margin-inline-start:  auto;
   color: var(--accent);
   display: inline-flex;
 }
@@ -1984,7 +1985,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 /* 电池 sparkline 在卡片行内 */
 .card-row-top .card-batt {
-  margin-left: auto;
+  margin-inline-start:  auto;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -2014,7 +2015,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
   width: 380px;
   flex: none;
   background: var(--bg-deep);
-  border-left: 1px solid var(--border);
+  border-inline-start:  1px solid var(--border);
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -2217,7 +2218,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 
 .ai-key-eye {
   position: absolute;
-  right: 4px;
+  inset-inline-end:  4px;
   top: 50%;
   transform: translateY(-50%);
   width: 26px;
@@ -2236,7 +2237,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 /* 视图放大（§3b:2D/3D 右下角 ⛶） */
 .stage-zoom {
   position: absolute;
-  right: 12px;
+  inset-inline-end:  12px;
   bottom: 12px;
   z-index: 20;
   opacity: 0.72;
@@ -2347,7 +2348,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
 .card-remove {
   position: absolute;
   top: 4px;
-  right: 4px;
+  inset-inline-end:  4px;
   padding: 0 6px;
   font-size: 11px;
   border: none;
@@ -2429,7 +2430,7 @@ g.editor-corridor-toggle:hover .editor-corridor-btn-text {
   color: var(--text-dim);
 }
 
-.seg button + button { border-left: none; border-radius: 6px; }
+.seg button + button { border-inline-start:  none; border-radius: 6px; }
 
 .seg button:hover { background: var(--bg-hover); color: var(--text); }
 
@@ -2729,7 +2730,7 @@ header .badge {
 .ai-md { line-height: 1.55; }
 .ai-md-h { margin: 8px 0 4px; font-weight: 700; }
 .ai-md-h.ai-md-h { font-size: 14px; }
-.ai-md-list { margin: 4px 0; padding-left: 18px; }
+.ai-md-list { margin: 4px 0; padding-inline-start:  18px; }
 .ai-md-list li { margin: 2px 0; }
 .ai-md-code {
   background: var(--bg-elev);
@@ -2752,7 +2753,7 @@ header .badge {
 .ai-slash-hint {
   position: absolute;
   bottom: 100%;
-  left: 0;
+  inset-inline-start:  0;
   margin-bottom: 4px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
@@ -2769,6 +2770,21 @@ header .badge {
   font-size: 10px;
   color: var(--text-faint);
   font-family: var(--font-mono);
-  margin-left: auto;
+  margin-inline-start:  auto;
   align-self: center;
 }
+
+/* ============================================================
+   RTL（he-IL）——§8.7 语言扩展 / ADR-0028
+   界面镜像由 `<html dir="rtl">` + 逻辑属性（margin/padding/border-inline-*、
+   inset-inline-*、text-align: start|end）承担。三类刻意保持物理方向：
+   ① macOS 窗口按钮留白（styles.css / preferences.css 各自注明）；
+   ② 空间语义内容——场地画布、3D 视口、时间轴：+x 向右是世界坐标约定，不是阅读顺序；
+   ③ 机器人朝向/路径几何（由 SVG 坐标绘制，本就不受 direction 影响）。
+   ============================================================ */
+
+/* ② 空间内容锁 ltr：SVG 与 WebGL 画布内部不因书写方向改变坐标读法与文本锚点 */
+svg, canvas { direction: ltr; }
+
+/* 方向性装饰：项目步骤的"下一步"箭头随书写方向翻转 */
+html[dir="rtl"] .step-arrow { transform: scaleX(-1); }

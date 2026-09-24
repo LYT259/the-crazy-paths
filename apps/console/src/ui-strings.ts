@@ -2,10 +2,11 @@
  * ui-strings —— console UI 的全部用户可见文案（zh-CN 简体包,即 key 目录与单一来源）。
  * ADR-0008 i18n：
  *  - 本文件是简体包 + 形状定义（Strings）;
- *  - en-US 手写包见 strings-en.ts;
+ *  - 手写语言包：strings-en.ts（en-US）、strings-es.ts（es-MX）、strings-fr.ts（fr-CA）、
+ *    strings-tr.ts（tr-TR）、strings-pt.ts（pt-BR）、strings-he.ts（he-IL）、strings-ja.ts（ja-JP）;
  *  - zh-TW 由 i18n.tsx 用 OpenCC 从本包运行时派生（+机器人术语表人工校对）;
- *  - 数据与 topic/日志字段不翻译。
- * 改动 checklist：新增/修改 key 时三语言同步（en 包补齐;繁体自动跟随）。
+ *  - 数据与 topic/日志字段不翻译;跨语言术语口径见 docs/i18n-glossary.md。
+ * 改动 checklist：新增/修改 key 时**全部手写语言包同步**（i18n-check 会逐包比对键位并拦未翻译残留;繁体自动跟随）。
  */
 
 /** 函数型文案的统一约束（供 satisfies 推导用） */
@@ -398,7 +399,7 @@ export const S = {
   updFailed: '更新失败（离线或服务未就绪）——不影响使用',
   updBrowserHint: '更新仅在打包应用内可用;浏览器开发模式跳过',
   frTitle: '欢迎使用 GHPaths 演控台',
-  frLang: '语言:默认跟随系统,可随时在「偏好设置」（⌘,）中切换 简体中文 / 繁體中文 / English',
+  frLang: '语言:默认跟随系统,可随时在「偏好设置」（⌘,）中切换——列表按英文名 A→Z 排列,每种语言用自己的写法显示',
   frNetwork: 'macOS 首次连接机器人时系统会询问"本地网络"权限——请点「允许」;若不小心点了拒绝,到 系统设置 → 隐私与安全性 → 本地网络 中为 GHPaths 打开',
   frBackends: '在「机器」页添加机队并管理连接；在「路径编排」页进行不会驱动机器的本地预演。',
   frPreflight: '按左侧的工作区准备演出，每次开演前进入「开演检查」核对就绪状态。',
@@ -406,6 +407,9 @@ export const S = {
   prefField: '默认场地',
   prefFieldLast: '记住上次场地',
   prefFieldDefaultStage: '默认舞台（12×8m 矢量）',
+  // 内置场地的展示名（产品文案，非用户数据）：见 fieldName.ts 的 id→键映射
+  fieldNameDefaultStage: '默认舞台 12×8m',
+  fieldNameFrcEmpty: 'FRC 标准场地（空场·仅围栏）',
   prefFieldHint: '仅影响下次启动时加载的场地;当前场地的切换在场地面板。',
   fmManage: '场地管理…',
   unitSection: '单位',

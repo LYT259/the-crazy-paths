@@ -1,4 +1,5 @@
 import { WorkspaceSidebar, ProjectOverview, type WorkspacePage } from './Workspace';
+import { fieldDisplayName } from './fieldName';
 import { toChoreoTraj, toPathPlannerPath, toGhostAuto } from './pathExport';
 import { AiPanel } from './AiPanel';
 import { aiUiEnabled } from './aiFeature';
@@ -975,7 +976,7 @@ export function App() {
             />
 
       {view === 'project' && !editMode && !replayActive && <ProjectOverview
-        fieldName={fieldMap.map.name} size={`${w.toFixed(1)} × ${d.toFixed(1)} m`}
+        fieldName={fieldDisplayName(S, fieldMap.map)} size={`${w.toFixed(1)} × ${d.toFixed(1)} m`}
         robotCount={activeRobots.length} liveCount={liveCount} pathCount={activeShow.paths.length}
         duration={activeShow.durationShowUs / 1e6} audio={audioRef} video={videoRef}
         locked={show.phase !== 'idle'} onAudio={setAudioRef} onVideo={setVideoRef}
@@ -1057,7 +1058,7 @@ export function App() {
             multiDsConnected: multiDs.connected,
             robots,
             dsMap: multiDs.robots,
-            fieldName: fieldMap.map.name,
+            fieldName: fieldDisplayName(S, fieldMap.map),
             show: activeShow,
             violations: editor.violations.length,
             recording: recorder.recording,

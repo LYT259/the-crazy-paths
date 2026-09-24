@@ -1,4 +1,4 @@
-import type { Lang } from './i18n';
+import type { Lang } from './langs';
 
 const ZH = {
   general: '通用', field: '场地', safety: '安全', ai: 'AI 助手', updates: '更新',
@@ -43,4 +43,94 @@ const EN: PreferenceStrings = {
   lockOffHint: 'Show and robot enable controls still require their own safety conditions.',
   checkFailed: 'Unable to check for updates. Check your connection and try again.',
 };
-export const PREFERENCE_STRINGS: Record<Lang, PreferenceStrings> = { 'zh-CN': ZH, 'zh-TW': TW, 'en-US': EN };
+/** 以下六份 = §8.7 扩展路线新语言（分组名与说明，口径同 docs/i18n-glossary.md） */
+const ES: PreferenceStrings = {
+  general: 'General', field: 'Escenario', safety: 'Seguridad', ai: 'Agente de IA', updates: 'Actualizaciones',
+  categories: 'Categorías de configuración', close: 'Cerrar configuración',
+  generalDescription: 'Ajusta el idioma y la apariencia a tu gusto.',
+  fieldDescription: 'Elige el escenario inicial y las unidades de visualización.',
+  safetyDescription: 'Gestiona la protección durante las pruebas en banco.',
+  aiDescription: 'Elige el servicio de IA y administra sus credenciales.',
+  updatesDescription: 'Elige el canal de actualizaciones y busca versiones nuevas.',
+  immediate: 'Los cambios se guardan automáticamente', fieldCurrent: 'Escenario actual',
+  lockEnabled: 'Bloqueo de prueba en seco activado', lockDisabled: 'Bloqueo de prueba en seco desactivado',
+  enableLock: 'Activar bloqueo de prueba en seco', disableLock: 'Liberar bloqueo de prueba en seco…',
+  lockOffHint: 'Las operaciones de show y los Enable de los robots siguen sujetos a sus propias condiciones de seguridad.',
+  checkFailed: 'No se pudo buscar actualizaciones. Revisa la conexión e inténtalo de nuevo.',
+};
+const FR: PreferenceStrings = {
+  general: 'Général', field: 'Scène', safety: 'Sécurité', ai: 'Agent IA', updates: 'Mises à jour',
+  categories: 'Catégories de réglages', close: 'Fermer les réglages',
+  generalDescription: 'Ajustez la langue et l’apparence à votre goût.',
+  fieldDescription: 'Choisissez la scène de démarrage et les unités d’affichage.',
+  safetyDescription: 'Gérez la protection pendant les essais sur banc.',
+  aiDescription: 'Choisissez un service d’IA et gérez ses identifiants.',
+  updatesDescription: 'Choisissez un canal de mise à jour et vérifiez les nouvelles versions.',
+  immediate: 'Les réglages sont enregistrés automatiquement', fieldCurrent: 'Scène actuelle',
+  lockEnabled: 'Verrou d’essai à sec activé', lockDisabled: 'Verrou d’essai à sec désactivé',
+  enableLock: 'Activer le verrou d’essai à sec', disableLock: 'Libérer le verrou d’essai à sec…',
+  lockOffHint: 'Les commandes de spectacle et les Enable des robots restent soumis à leurs propres conditions de sécurité.',
+  checkFailed: 'Impossible de vérifier les mises à jour. Vérifiez votre connexion et réessayez.',
+};
+const TR: PreferenceStrings = {
+  general: 'Genel', field: 'Sahne', safety: 'Güvenlik', ai: 'AI Ajanı', updates: 'Güncellemeler',
+  categories: 'Ayar kategorileri', close: 'Ayarları kapat',
+  generalDescription: 'Dili ve görünümü kendi tercihinize göre ayarlayın.',
+  fieldDescription: 'Başlangıç sahnesini ve gösterim birimlerini seçin.',
+  safetyDescription: 'Tezgâh testleri sırasındaki korumayı yönetin.',
+  aiDescription: 'Bir AI hizmeti seçin ve kimlik bilgilerini yönetin.',
+  updatesDescription: 'Güncelleme kanalını seçin ve yeni sürümleri denetleyin.',
+  immediate: 'Ayarlar otomatik kaydedilir', fieldCurrent: 'Geçerli sahne',
+  lockEnabled: 'Kuru test kilidi açık', lockDisabled: 'Kuru test kilidi kapalı',
+  enableLock: 'Kuru test kilidini aç', disableLock: 'Kuru test kilidini kaldır…',
+  lockOffHint: 'Gösteri ve robot Enable işlemleri kendi güvenlik koşullarına tabi olmaya devam eder.',
+  checkFailed: 'Güncellemeler denetlenemedi. Bağlantınızı kontrol edip yeniden deneyin.',
+};
+const PT: PreferenceStrings = {
+  general: 'Geral', field: 'Palco', safety: 'Segurança', ai: 'Agente de IA', updates: 'Atualizações',
+  categories: 'Categorias de configurações', close: 'Fechar configurações',
+  generalDescription: 'Ajuste o idioma e a aparência ao seu gosto.',
+  fieldDescription: 'Escolha o palco inicial e as unidades de exibição.',
+  safetyDescription: 'Gerencie a proteção durante os testes na bancada.',
+  aiDescription: 'Escolha o serviço de IA e gerencie suas credenciais.',
+  updatesDescription: 'Escolha o canal de atualizações e verifique novas versões.',
+  immediate: 'As configurações são salvas automaticamente', fieldCurrent: 'Palco atual',
+  lockEnabled: 'Bloqueio de teste seco ativado', lockDisabled: 'Bloqueio de teste seco desativado',
+  enableLock: 'Ativar bloqueio de teste seco', disableLock: 'Liberar bloqueio de teste seco…',
+  lockOffHint: 'As operações de show e os Enable dos robôs continuam sujeitos às suas próprias condições de segurança.',
+  checkFailed: 'Não foi possível verificar atualizações. Confira a conexão e tente novamente.',
+};
+const HE: PreferenceStrings = {
+  general: 'כללי', field: 'במה', safety: 'בטיחות', ai: 'סוכן AI', updates: 'עדכונים',
+  categories: 'קטגוריות הגדרות', close: 'סגור הגדרות',
+  generalDescription: 'כוונן את השפה ומראה הממשק כרצונך.',
+  fieldDescription: 'בחר את הבמה לאתחול ואת יחידות התצוגה.',
+  safetyDescription: 'נהל את ההגנה במהלך בדיקות על שולחן העבודה.',
+  aiDescription: 'בחר שירות AI ונהל את פרטי הכניסה שלו.',
+  updatesDescription: 'בחר ערוץ עדכון ובדוק אם יש גרסה חדשה.',
+  immediate: 'ההגדרות נשמרות אוטומטית', fieldCurrent: 'הבמה הנוכחית',
+  lockEnabled: 'נעילת בדיקה יבשה פעילה', lockDisabled: 'נעילת בדיקה יבשה כבויה',
+  enableLock: 'הפעל נעילת בדיקה יבשה', disableLock: 'שחרר נעילת בדיקה יבשה…',
+  lockOffHint: 'פקודות המופע ו-Enable של הרובוטים כפופות עדיין לתנאי הבטיחות שלהן.',
+  checkFailed: 'לא ניתן לבדוק עדכונים. בדוק את החיבור ונסה שוב.',
+};
+const JA: PreferenceStrings = {
+  general: '一般', field: 'ステージ', safety: '安全', ai: 'AI エージェント', updates: 'アップデート',
+  categories: '設定カテゴリ', close: '設定を閉じる',
+  generalDescription: '言語と外観をお好みに合わせて調整します。',
+  fieldDescription: '起動時のステージと表示単位を選択します。',
+  safetyDescription: 'ベンチテスト中の操作保護を管理します。',
+  aiDescription: 'AI サービスを選択し、接続資格情報を管理します。',
+  updatesDescription: 'アップデートチャネルを選択し、アプリの更新を確認します。',
+  immediate: '設定は自動的に保存されます', fieldCurrent: '現在のステージ',
+  lockEnabled: 'ドライテスト ロックが有効です', lockDisabled: 'ドライテスト ロックが無効です',
+  enableLock: 'ドライテスト ロックを有効にする', disableLock: 'ドライテスト ロックを解除…',
+  lockOffHint: 'ショーとロボットの Enable 操作は、引き続きそれぞれの安全条件が必要です。',
+  checkFailed: 'アップデートを確認できません。接続を確認して再試行してください。',
+};
+
+export const PREFERENCE_STRINGS: Record<Lang, PreferenceStrings> = {
+  'zh-CN': ZH, 'zh-TW': TW, 'en-US': EN,
+  'es-MX': ES, 'fr-CA': FR, 'tr-TR': TR, 'pt-BR': PT, 'he-IL': HE, 'ja-JP': JA,
+};
+

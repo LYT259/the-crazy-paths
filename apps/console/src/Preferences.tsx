@@ -1,6 +1,7 @@
 /** Preferences: categorized, solid-surface settings with immediate persistence. */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useI18n, type LangPref } from './i18n';
+import { fieldDisplayName } from './fieldName';
+import { useI18n, LANGUAGES, type LangPref } from './i18n';
 import { BUILTIN_FIELDS } from './useFieldMap';
 import { persistedSet } from './appStorage';
 import { setUnitPref, useUnitPref } from './unitPref';
@@ -181,9 +182,10 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
             <div className="settings-page-heading"><h2>{T[section]}</h2><p>{descriptions[section]}</p></div>
             {section === 'general' && <>
               <SettingGroup title={S.prefLanguage} hint={S.prefLangHint}>
+                {/* 语言列表口径（ADR-0028）：「跟随系统」钉顶,其余按注册表顺序=英文名 A→Z,显示各语言自称 */}
                 <ChoiceGroup<LangPref> label={S.prefLanguage} value={pref} onChange={setPref} options={[
-                  { value: 'auto', label: S.prefLangAuto }, { value: 'zh-CN', label: '简体中文' },
-                  { value: 'zh-TW', label: '繁體中文' }, { value: 'en-US', label: 'English' },
+                  { value: 'auto', label: S.prefLangAuto },
+                  ...LANGUAGES.map((l) => ({ value: l.code as LangPref, label: l.endonym })),
                 ]} />
               </SettingGroup>
               <SettingGroup title={S.themeSection}>
@@ -194,14 +196,14 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
             </>}
             {section === 'field' && <>
               <SettingGroup title={T.fieldCurrent}>
-                <div className="settings-field-row"><div><strong>{fieldMap.map.name}</strong><p className="settings-help">{S.fmSize(fieldMap.map.sizeM.widthM, fieldMap.map.sizeM.depthM)}</p></div>
+                <div className="settings-field-row"><div><strong>{fieldDisplayName(S, fieldMap.map)}</strong><p className="settings-help">{S.fmSize(fieldMap.map.sizeM.widthM, fieldMap.map.sizeM.depthM)}</p></div>
                   <button ref={fieldButtonRef} className="settings-action" onClick={() => setFmOpen(true)}>{S.fmManage}</button>
                 </div>
               </SettingGroup>
               <SettingGroup title={S.prefField} hint={S.prefFieldHint}>
                 <select className="settings-select" aria-label={S.prefField} value={fieldPref} onChange={(event) => { setFieldPrefState(event.target.value); persistedSet(FIELD_PREF_KEY, event.target.value); }}>
                   <option value="last">{S.prefFieldLast}</option><option value="default-stage">{S.prefFieldDefaultStage}</option>
-                  {BUILTIN_FIELDS.map((field) => <option key={field.map.id} value={field.map.id}>{field.map.name}</option>)}
+                  {BUILTIN_FIELDS.map((field) => <option key={field.map.id} value={field.map.id}>{fieldDisplayName(S, field.map)}</option>)}
                 </select>
               </SettingGroup>
               <SettingGroup title={S.unitSection} hint={S.unitHint}>

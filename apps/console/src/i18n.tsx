@@ -1,11 +1,14 @@
 /**
- * i18n —— 三语言机制骨架（ADR-0008 §8.7,Phase 2 收尾就位;全量覆盖等 Phase 3 文案冻结）。
+ * i18n —— 演控台的多语言机制（ADR-0008 骨架；§8.7 扩展路线与排序口径见 ADR-0028）。
  *
- *  - zh-CN：ui-strings.ts 的 S（单一来源）
- *  - en-US：strings-en.ts 的 EN（手写包）
- *  - zh-TW：OpenCC 从 zh-CN 运行时派生（s2t 字形级转换——港台通用繁体,不做台湾特有词汇替换）+ 术语表人工校对
- *  - 默认跟随系统（zh-Hant→繁体,zh*→简体,其余→英文）;手动覆盖存 localStorage
- *    （打包后迁 Tauri store——ADR-0008）;数据与 topic/日志字段不翻译
+ *  - 语言清单/排序/方向 = `langs.ts` 注册表（新增语言在那里加一行 + 放一个 strings-xx.ts）；
+ *  - zh-CN：ui-strings.ts 的 S（单一来源）；
+ *  - en-US / es-MX / fr-CA / tr-TR / pt-BR / he-IL / ja-JP：手写包（键位与未翻译残留由
+ *    scripts/i18n-check.mjs 把门，术语口径见 docs/i18n-glossary.md）；
+ *  - zh-TW：OpenCC 从 zh-CN 运行时派生（s2t 字形级转换——港台通用繁体,不做台湾特有词汇替换）+ 术语表人工校对；
+ *  - 默认跟随系统（检测链：精确 region/脚本 → 主语言 → en-US 兜底）；手动覆盖存 localStorage
+ *    （打包后迁 Tauri store——ADR-0008）；数据与 topic/日志字段不翻译；
+ *  - RTL：he-IL 时 <html dir="rtl">,界面镜像由 CSS 逻辑属性承担,画布/场地几何永不镜像。
  *
  * 不用 react-i18next：本应用文案是带类型的函数式目录（S 里的 (n)=>`...`）,
  * 自带 Provider/钩子即可保留全量类型检查,依赖更少（ADR 允许"或同级"方案）。
@@ -14,11 +17,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import * as OpenCC from 'opencc-js';
 import { S, type Strings } from './ui-strings';
 import { EN } from './strings-en';
+import { ES } from './strings-es';
+import { FR } from './strings-fr';
+import { TR } from './strings-tr';
+import { PT } from './strings-pt';
+import { HE } from './strings-he';
+import { JA } from './strings-ja';
+import { detectLang, isLang, langInfo, type Lang, type LangPref } from './langs';
 import { persistedSet } from './appStorage';
 
-export type Lang = 'zh-CN' | 'zh-TW' | 'en-US';
-/** 持久化的偏好;'auto' = 跟随系统（默认） */
-export type LangPref = Lang | 'auto';
+export type { Lang, LangPref };
+export { LANGUAGES, detectLang, isLang, langInfo } from './langs';
 
 const STORAGE_KEY = 'ghpaths.lang';
 
@@ -78,25 +87,24 @@ const PACKS: Record<Lang, Strings> = {
   'zh-CN': S,
   'zh-TW': deriveZhTW(S),
   'en-US': EN,
+  'es-MX': ES,
+  'fr-CA': FR,
+  'tr-TR': TR,
+  'pt-BR': PT,
+  'he-IL': HE,
+  'ja-JP': JA,
 };
 
-/** 跟随系统：zh-Hant/zh-TW/zh-HK→繁体;其余 zh*→简体;非中文→英文 */
+/** 跟随系统：检测链在 langs.ts（精确 region/脚本 → 主语言 → en-US 兜底） */
 function systemLang(): Lang {
   const prefs = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [];
-  for (const l of prefs) {
-    const ll = (l ?? '').toLowerCase();
-    if (!ll) continue;
-    if (!ll.startsWith('zh')) return 'en-US';
-    if (ll.includes('tw') || ll.includes('hk') || ll.includes('mo') || ll.includes('hant')) return 'zh-TW';
-    return 'zh-CN';
-  }
-  return 'zh-CN';
+  return detectLang(prefs.filter(Boolean) as string[]);
 }
 
 function readStoredPref(): LangPref {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
-    return v === 'zh-CN' || v === 'zh-TW' || v === 'en-US' || v === 'auto' ? v : 'auto';
+    return v === 'auto' || isLang(v) ? v : 'auto';
   } catch {
     return 'auto'; // localStorage 不可用（隐私模式等）——退跟随系统,不持久化
   }
@@ -133,6 +141,8 @@ export function I18nProvider({ children }: { children: ReactNode }): JSX.Element
   useEffect(() => {
     liveStrings = pack;
     document.documentElement.lang = lang;
+    // RTL 语言（he-IL）由 dir 属性驱动 CSS 逻辑属性镜像;画布侧显式锁 ltr,见 styles.css
+    document.documentElement.dir = langInfo(lang).dir;
   }, [pack, lang]);
 
   return <Ctx.Provider value={{ lang, pref, setPref, S: pack }}>{children}</Ctx.Provider>;
