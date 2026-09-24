@@ -4,7 +4,7 @@
 
 User-facing version history. Format: one `## <version> (date)` section per release; the release script takes the newest section as the in-app update note.
 
-## 0.2.2-pre (unreleased — next preview)
+## 0.2.2-pre (2026-09-24 — preview channel)
 
 - **Ten languages**: Spanish (Latin America), French (Canada), Turkish, Portuguese (Brazil), Hebrew and Japanese join 简体中文 / 繁體中文 / English — auto-detected from the system (region first, then base language, English as fallback) and switchable in Settings. 繁體中文 is now two variants — 繁體中文（台灣）and 繁體中文（香港）— each derived with its own regional glyph standard (啟動 vs 啓動, 舞臺 vs 舞台) plus a shared and a per-region term table, with Macau (zh-MO) resolving to the Hong Kong variant instead of an eleventh locale. The language list shows each language in its own script, ordered A→Z by its English name so the order never shifts when you switch; Hebrew runs a fully mirrored right-to-left layout while the field, the 3D view and the timeline keep their coordinate conventions (ADR-0028)
 - **AI agent taken off the surface**: the sidebar entry, the assistant drawer and the "AI Assistant" preferences category are hidden behind one flag (`apps/console/src/aiFeature.ts`, ADR-0027). Nothing was deleted — the implementation, its keys isolation and its smoke coverage stay in the tree, and flipping one constant brings the feature back

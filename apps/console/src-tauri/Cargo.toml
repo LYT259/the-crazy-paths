@@ -1,6 +1,6 @@
 [package]
 name = "ghpaths-console"
-version = "0.2.0"
+version = "0.2.2-pre"
 description = "GHPaths 演控台 —— FRC 多机器人表演演控系统"
 edition = "2021"
 
