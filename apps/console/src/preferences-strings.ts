@@ -29,6 +29,20 @@ const TW: PreferenceStrings = {
   lockOffHint: '演出及機器人使能操作仍受各自的安全條件約束。',
   checkFailed: '無法檢查更新，請確認網絡連線後重試。',
 };
+const HK: PreferenceStrings = {
+  general: '通用', field: '場地', safety: '安全', ai: 'AI 助手', updates: '更新',
+  categories: '設定分類', close: '關閉設定',
+  generalDescription: '按你的習慣調整語言與外觀。',
+  fieldDescription: '設定啟動時使用的場地與顯示單位。',
+  safetyDescription: '管理台架測試期間的操作保護。',
+  aiDescription: '選擇 AI 服務並管理連線憑據。',
+  updatesDescription: '選擇更新通道並檢查應用程式更新。',
+  immediate: '設定自動儲存', fieldCurrent: '目前場地',
+  lockEnabled: '乾測試鎖已開啟', lockDisabled: '乾測試鎖已關閉',
+  enableLock: '開啟乾測試鎖', disableLock: '解除乾測試鎖…',
+  lockOffHint: '演出及機器人使能操作仍受各自的安全條件約束。',
+  checkFailed: '無法檢查更新，請確認網絡連線後重試。',
+};
 const EN: PreferenceStrings = {
   general: 'General', field: 'Field', safety: 'Safety', ai: 'AI Assistant', updates: 'Updates',
   categories: 'Settings categories', close: 'Close settings',
@@ -130,7 +144,7 @@ const JA: PreferenceStrings = {
 };
 
 export const PREFERENCE_STRINGS: Record<Lang, PreferenceStrings> = {
-  'zh-CN': ZH, 'zh-TW': TW, 'en-US': EN,
+  'zh-CN': ZH, 'zh-TW': TW, 'zh-HK': HK, 'en-US': EN,
   'es-MX': ES, 'fr-CA': FR, 'tr-TR': TR, 'pt-BR': PT, 'he-IL': HE, 'ja-JP': JA,
 };
 

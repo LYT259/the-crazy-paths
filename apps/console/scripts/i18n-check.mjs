@@ -15,6 +15,7 @@ import { PT } from '../src/strings-pt.ts';
 import { HE } from '../src/strings-he.ts';
 import { JA } from '../src/strings-ja.ts';
 import { LANGUAGES, detectLang } from '../src/langs.ts';
+import { deriveZhTW, deriveZhHK } from '../src/traditional.ts';
 import * as OpenCC from 'opencc-js';
 
 /** 手写包（zh-TW 由 OpenCC 运行时派生，不在此列） */
@@ -88,7 +89,8 @@ if (!LANGUAGES.some((l) => l.dir === 'rtl')) fail('langs.ts 没有任何 RTL 语
 const DETECT = [
   [['es-AR'], 'es-MX'], [['es-MX'], 'es-MX'], [['fr'], 'fr-CA'], [['fr-FR'], 'fr-CA'],
   [['pt-PT'], 'pt-BR'], [['tr-TR'], 'tr-TR'], [['he'], 'he-IL'], [['ja-JP'], 'ja-JP'],
-  [['zh-TW'], 'zh-TW'], [['zh-Hant-HK'], 'zh-TW'], [['zh-CN'], 'zh-CN'], [['zh'], 'zh-CN'],
+  [['zh-TW'], 'zh-TW'], [['zh-Hant'], 'zh-TW'], [['zh-HK'], 'zh-HK'], [['zh-Hant-HK'], 'zh-HK'],
+  [['zh-MO'], 'zh-HK'], [['zh-Hant-MO'], 'zh-HK'], [['zh-CN'], 'zh-CN'], [['zh-Hans-CN'], 'zh-CN'], [['zh'], 'zh-CN'],
   [['nl-NL', 'en-GB'], 'en-US'], [['de'], 'en-US'], [[], 'en-US'],
 ];
 for (const [prefs, want] of DETECT) {
@@ -96,9 +98,42 @@ for (const [prefs, want] of DETECT) {
   if (got !== want) fail(`检测链 ${JSON.stringify(prefs)} → ${got}，应为 ${want}`);
 }
 
+// ---- 繁体两制（§8.7 v1.32 规划 / v1.33 落地）：两地各走自己的字形标准 + 共享词表 ----
+const TW = deriveZhTW(S);
+const HK = deriveZhHK(S);
+const txt = (pack, key) => String(pack[key]);
+const SHARED_WORDS = ['預設', '匯出', '檔案', '線上', '搜尋'];   // 台港一致的书面定稿
+const MAINLAND_TRAD = ['默認', '導出', '在線'];                 // 只走字形转换会得到的大陆式繁体
+for (const [code, pack] of [['zh-TW', TW], ['zh-HK', HK]]) {
+  if (!txt(pack, 'appName').includes('GHPaths')) fail(`${code} 派生异常：品牌名丢失`);
+  for (const w of SHARED_WORDS) {
+    const hit = Object.keys(S).some((k) => txt(pack, k).includes(w));
+    if (!hit) fail(`${code} 共享词表未生效：整包找不到「${w}」`);
+  }
+  for (const w of MAINLAND_TRAD) {
+    const leaked = Object.keys(S).filter((k) => txt(pack, k).includes(w));
+    if (leaked.length) fail(`${code} 大陆式繁体词残留：${w} @ ${leaked.slice(0, 3).join(',')}`);
+  }
+}
+// 两地必须真的不同（防止有人日后又合并成一份、或退回中间形 to:'t'）
+const DIFF_PINNED = [
+  ['wsVideo', '影片', '視頻'],       // 词：台「影片」/ 港「視頻」
+  ['startShow', '啟動', '啓動'],     // 字：台《國字標準字體》/ 港《常用字字形表》
+  ['fieldNameDefaultStage', '舞臺', '舞台'],
+];
+for (const [key, wantTW, wantHK] of DIFF_PINNED) {
+  const a = txt(TW, key), b = txt(HK, key);
+  if (!a.includes(wantTW)) fail(`zh-TW ${key} 应含「${wantTW}」，实得 "${a}"`);
+  if (!b.includes(wantHK)) fail(`zh-HK ${key} 应含「${wantHK}」，实得 "${b}"`);
+  if (a === b) fail(`zh-TW 与 zh-HK 在 ${key} 上输出相同——两制派生被合并了`);
+}
+const diverged = Object.keys(S).filter((k) => txt(TW, k) !== txt(HK, k)).length;
+if (diverged < 15) fail(`zh-TW 与 zh-HK 仅 ${diverged} 键不同（预期 ≥15：字形 + 词彙两层差异）`);
+if (!LANGUAGES.some((l) => l.code === 'zh-HK')) fail('langs.ts 缺 zh-HK（繁体两制）');
+
 // ---- 繁体派生（OpenCC 可用性回归） ----
 const s2tw = OpenCC.Converter({ from: 'cn', to: 't' });
 if (!/場|臺|檢/.test(s2tw(S.wsProjectHint + S.wsChecks))) fail(`zh-TW OpenCC 派生异常：${s2tw(S.wsChecks)}`);
 
-console.log(`\n结果: ${failures === 0 ? 'PASS' : `FAIL（${failures} 项）`}（手写包 ${Object.keys(HAND_PACKS).length} + 派生 zh-TW；注册表 ${LANGUAGES.length} 语言）`);
+console.log(`\n结果: ${failures === 0 ? 'PASS' : `FAIL（${failures} 项）`}（手写包 ${Object.keys(HAND_PACKS).length} + 派生 zh-TW/zh-HK 两制；注册表 ${LANGUAGES.length} 语言）`);
 process.exit(failures === 0 ? 0 : 1);

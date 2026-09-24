@@ -11,7 +11,7 @@
  */
 
 export type Lang =
-  | 'zh-CN' | 'zh-TW' | 'en-US'
+  | 'zh-CN' | 'zh-TW' | 'zh-HK' | 'en-US'
   | 'es-MX' | 'fr-CA' | 'tr-TR' | 'pt-BR' | 'he-IL' | 'ja-JP';
 
 /** 持久化的偏好；'auto' = 跟随系统（默认） */
@@ -32,7 +32,11 @@ export interface LangInfo {
 /** 按 `englishName` A→Z 排列——新增语言插到对应字母位即可，顺序即界面列表顺序 */
 export const LANGUAGES: readonly LangInfo[] = [
   { code: 'zh-CN', englishName: 'Chinese (Simplified)', endonym: '简体中文', dir: 'ltr', base: 'zh' },
-  { code: 'zh-TW', englishName: 'Chinese (Traditional)', endonym: '繁體中文', dir: 'ltr', base: 'zh' },
+  // 繁体两制（§8.7 v1.32 规划 / v1.33 落地）：台湾走 cn→tw 字形 + 台地词表，
+  // 香港走 cn→hk 字形 + 共享词表；**澳门不单开 locale，检测链就近并入 zh-HK**。
+  // 英文名排序键下两项相邻，且 Hong Kong 按字母序在 Taiwan 前。
+  { code: 'zh-HK', englishName: 'Chinese (Traditional, Hong Kong)', endonym: '繁體中文（香港）', dir: 'ltr', base: 'zh' },
+  { code: 'zh-TW', englishName: 'Chinese (Traditional, Taiwan)', endonym: '繁體中文（台灣）', dir: 'ltr', base: 'zh' },
   { code: 'en-US', englishName: 'English', endonym: 'English', dir: 'ltr', base: 'en' },
   { code: 'fr-CA', englishName: 'French (Canada)', endonym: 'Français (Canada)', dir: 'ltr', base: 'fr' },
   { code: 'he-IL', englishName: 'Hebrew', endonym: 'עברית', dir: 'rtl', base: 'he' },
@@ -66,14 +70,20 @@ function norm(tag: string): string {
 /**
  * 检测链（§8.7 工程注记）：**精确 region/脚本匹配 → 主语言匹配 → en-US 兜底**。
  * 例：`es-AR`/`es-419` 落 es-MX 包，`fr-FR` 落 fr-CA 包，`pt-PT` 落 pt-BR 包。
- * 中文特例保持既有行为：繁体脚本/地区（Hant/TW/HK/MO）→ zh-TW，其余 zh* → zh-CN。
+ * 中文特例：`zh-TW`/`zh-Hant`（无地区）→ zh-TW；`zh-HK`/**`zh-MO`（澳门并入港，不单开 locale）**→ zh-HK；
+ * 其余 `zh*` → zh-CN。
  */
 export function detectLang(prefs: readonly string[]): Lang {
   const list = prefs.map(norm).filter(Boolean);
   for (const t of list) {
     const exact = LOWER_CODES.get(t);
     if (exact) return exact;
-    if (/^zh(-|$)/.test(t) && /(hant|tw|hk|mo)/.test(t)) return 'zh-TW';
+    // 中文：地区优先于脚本判定（zh-Hant-HK 属港，不属台）；澳门并入港；裸 zh / zh-Hans → 简体
+    if (/^zh(-|$)/.test(t)) {
+      if (/(^|-)(hk|mo)(-|$)/.test(t)) return 'zh-HK';
+      if (/(^|-)(tw|hant|hanthk|hantmo)(-|$)/.test(t)) return 'zh-TW';
+      return 'zh-CN';
+    }
   }
   for (const t of list) {
     const base = t.split('-')[0]!;

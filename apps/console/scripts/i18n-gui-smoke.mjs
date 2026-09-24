@@ -41,7 +41,7 @@ lang = await agentText();
 ok('切简体:机器按钮即时切换', lang === '机器', `lang="${lang}"`);
 
 // ---- 4. 切繁体（弹窗仍开着——⌘, 是切换语义,勿重复按） ----
-await dialog.locator('.settings-choice', { hasText: '繁體中文' }).click();
+await dialog.locator('.settings-choice', { hasText: '繁體中文（台灣）' }).click();
 lang = await agentText();
 // §1d:机器坞在侧栏「机器」页里——先关弹窗(遮罩挡侧栏),进视图再断言文案
 await page.keyboard.press('Escape');
@@ -73,13 +73,25 @@ await page.locator('.prefs-btn').click();
 ok('侧栏偏好设置按钮打开 Preferences', await dialog.isVisible());
 
 // ---- 8. 语言列表口径（ADR-0028）：「跟随系统」钉顶 + 其余按英文名 A→Z 显示自称 ----
-const ORDER = ['简体中文', '繁體中文', 'English', 'Français (Canada)', 'עברית', '日本語', 'Português (Brasil)', 'Español (América Latina)', 'Türkçe'];
+const ORDER = ['简体中文', '繁體中文（香港）', '繁體中文（台灣）', 'English', 'Français (Canada)', 'עברית', '日本語', 'Português (Brasil)', 'Español (América Latina)', 'Türkçe'];
 // 通用分节里有多个 radiogroup（语言/主题）——按"含简体中文"锁定语言那一组（自称不随界面语言变）
 const langGroup = dialog.locator('.settings-choices').filter({ hasText: '简体中文' }).first();
 const choiceTexts = (await langGroup.locator('.settings-choice').allTextContents()).map((t) => t.trim());
 ok(`语言列表 ${ORDER.length} 项 + 跟随系统钉顶`,
   choiceTexts.length === ORDER.length + 1 && choiceTexts.slice(1).join('|') === ORDER.join('|') && !ORDER.includes(choiceTexts[0]),
   choiceTexts.join(' | '));
+
+// ---- 8b. 繁体两制（§8.7 v1.33）：台/港各走自己的字形与词彙标准，且必须真的不同 ----
+const tradProbe = async (label) => {
+  await dialog.locator('.settings-choice', { hasText: label }).click();
+  const texts = await page.locator('.workspace-nav .rail-btn, .project-summary-top h2, .project-steps li button').allTextContents();
+  return { lang: await page.evaluate(() => document.documentElement.lang), blob: texts.join(' ') };
+};
+const twPack = await tradProbe('繁體中文（台灣）');
+const hkPack = await tradProbe('繁體中文（香港）');
+ok(`zh-TW 用台湾标准（${twPack.lang}）`, twPack.lang === 'zh-TW' && /台|舞臺|预|預/.test(twPack.blob));
+ok(`zh-HK 用香港标准（${hkPack.lang}）`, hkPack.lang === 'zh-HK' && /启|啓|舞台/.test(hkPack.blob) && !/舞臺/.test(hkPack.blob));
+ok('两地输出确有差异（两制未被合并）', twPack.blob !== hkPack.blob);
 
 // ---- 9. 六门新语言逐个切换：即时生效、lang 属性正确、无简体中文残留、he-IL 走 RTL ----
 const HAN = /[一-鿿]/;
