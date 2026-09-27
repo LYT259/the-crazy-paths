@@ -146,7 +146,18 @@ console.log(`双架构确认: ${lipo}`);
 const tarSrc = join(STU, 'bundle', 'macos', 'GHPaths.app.tar.gz');
 const sigSrc = tarSrc + '.sig';
 console.log('生成 updater 制品（tar.gz + minisign 签名）…');
-execSync(`tar -czf ${JSON.stringify(tarSrc)} -C ${JSON.stringify(join(STU, 'bundle', 'macos'))} GHPaths.app`);
+// COPYFILE_DISABLE=1(2026-09-27 E2E 实锤):macOS bsdtar 默认把签名等扩展属性存成
+// ._* AppleDouble 成员——updater 的 Rust tar 解包器遇到 `._GHPaths.app` 直接 unpack
+// 失败(静默装不上);9-18 起 codesign --deep 重签让载荷必带 12 条 ._ 成员,必须禁掉。
+execSync(`tar -czf ${JSON.stringify(tarSrc)} -C ${JSON.stringify(join(STU, 'bundle', 'macos'))} GHPaths.app`, {
+  env: { ...process.env, COPYFILE_DISABLE: '1' },
+});
+// 制品断言:tar 成员里不得有任何 AppleDouble 残留(tar -t 会隐藏 ._,必须走 python 原始列表)
+const tarMembers = execSync(`python3 -c "import tarfile,sys;[sys.stdout.write(m.name+'\\n') for m in tarfile.open(sys.argv[1])]" ${JSON.stringify(tarSrc)}`)
+  .toString().split('\n').filter(Boolean);
+const appleDouble = tarMembers.filter((n) => n.startsWith('._') || n.includes('/._'));
+if (appleDouble.length > 0) throw new Error(`updater 制品含 AppleDouble 成员 ${appleDouble.length} 条(首条 ${appleDouble[0]})——COPYFILE_DISABLE 未生效?`);
+console.log(`制品断言通过: ${tarMembers.length} 成员,零 AppleDouble`);
 const signEnv = { ...process.env };
 delete signEnv.TAURI_SIGNING_PRIVATE_KEY; // 环境变量形式的私钥与 -f 路径互斥
 execSync(
@@ -176,15 +187,19 @@ const latest = {
   version,
   notes,
   pub_date: new Date().toISOString(),
-  platforms: {
-    'darwin-universal': {
+  platforms: Object.fromEntries(
+    // 平台键多路并表(2026-09-27 E2E 实锤):tauri-plugin-updater 2.10.1 的回退链是
+    // [`darwin-{arch}-app`, `darwin-{arch}`]——单写 darwin-universal 时 2.10.x 客户端
+    // 直接 TargetsNotFound(更新静默失败);老代客户端(2.8-)又认 universal。五键同指
+    // 同一 universal 制品,新老通吃:universal(老)+两架构(裸)+两架构(-app,新)。
+    ['darwin-universal', 'darwin-aarch64', 'darwin-aarch64-app', 'darwin-x86_64', 'darwin-x86_64-app'].map((k) => [k, {
       signature,
       // stable 资产在 v<version> Release;beta 资产在常青 beta 标签 Release(clobber 滚动)
       url: channel === 'beta'
         ? `https://github.com/LYT259/ghpaths/releases/download/beta/${tarName}`
         : `https://github.com/LYT259/ghpaths/releases/download/v${version}/${tarName}`,
-    },
-  },
+    }]),
+  ),
 };
 writeFileSync(join(OUT, 'latest.json'), JSON.stringify(latest, null, 2));
 writeFileSync(join(OUT, 'SHA256SUMS.txt'), [[dmgName, sha256(join(OUT, dmgName))], [tarName, sha256(join(OUT, tarName))]].map(([n, h]) => `${h}  ${n}`).join('\n') + '\n');

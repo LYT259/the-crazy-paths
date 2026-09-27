@@ -126,10 +126,41 @@ fn terminate_gracefully(child: &mut Child) {
     let _ = child.wait();
 }
 
-// 极简 libc 绑定（避免为 kill 一个调用引入 libc crate 依赖）
+// 极简 libc 绑定（避免为 kill/signal 两个调用引入 libc crate 依赖）
 const SIGTERM: i32 = 15;
+const SIGINT: i32 = 2;
 extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
+    fn signal(sig: i32, handler: usize) -> i32;
+}
+
+/// SIGTERM/SIGINT 优雅退场标志（2026-09-27 E2E 发现:kill 杀壳不走菜单退出路径,
+/// RunEvent::Exit 不触发——sidecar 变 PPID=1 孤儿,霸占 5899/15801,下一轮 sidecar
+/// EADDRINUSE 而死、新壳反而挂接旧代码后端,即 9-6"僵尸 sim"排障的根因）。
+/// handler 内只置原子标志,排空由常驻线程执行(signal handler 不可碰锁/堆分配）。
+static SIGNAL_EXIT_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+extern "C" fn on_exit_signal(_sig: i32) {
+    SIGNAL_EXIT_SEEN.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// 信号→优雅排空 sidecar→exit(0)。幂等:与 RunEvent::Exit 钩子共用 drain 语义,
+/// 谁先到谁清;两者都错过时 SIGKILL 兜底在 terminate_gracefully 内。
+fn spawn_signal_exit_watcher(app: AppHandle) {
+    unsafe {
+        signal(SIGTERM, on_exit_signal as usize);
+        signal(SIGINT, on_exit_signal as usize);
+    }
+    thread::spawn(move || loop {
+        if SIGNAL_EXIT_SEEN.load(std::sync::atomic::Ordering::SeqCst) {
+            let procs = app.state::<ProcMap>();
+            let mut map = lock_map(&procs);
+            for (_, mut p) in map.drain() {
+                terminate_gracefully(&mut p.child);
+            }
+            std::process::exit(0);
+        }
+        thread::sleep(Duration::from_millis(200));
+    });
 }
 
 // ---- 更新通道（§10.13 扩展:stable 稳定 / beta 抢先——对应 stable/beta 分支构建）----
@@ -363,12 +394,13 @@ pub fn run() {
                 .items(&[&app_menu, &file_menu, &edit_menu, &window_menu, &help_menu])
                 .build()?;
             app.set_menu(menu)?;
+            // SIGTERM/SIGINT 优雅退场(杀壳场景 sidecar 不随退——见 spawn_signal_exit_watcher 注释)
+            spawn_signal_exit_watcher(app.handle().clone());
             Ok(())
         })
         .manage(ProcMap::new(HashMap::new()))
         .invoke_handler(tauri::generate_handler![
-            backend_start,
-            backend_stop,
+            backend_start,            backend_stop,
             backend_status,
             updater_check_channel,
             updater_install_channel,
