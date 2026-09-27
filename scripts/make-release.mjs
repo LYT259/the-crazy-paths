@@ -13,7 +13,8 @@
  */
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -88,8 +89,30 @@ execSync(`npx tauri build --target ${TGT} --bundles app`, { cwd: join(ROOT, 'app
 // 修复:--deep ad-hoc 重签,把 Resources 一并 seal 进签名。
 const builtApp = join(STU, 'bundle', 'macos', 'GHPaths.app');
 if (!existsSync(builtApp)) throw new Error(`构建产物缺失: ${builtApp}`);
+
+// sidecar 脚本挪出 Contents/MacOS/(2026-09-27 密封加固):MacOS/ 里的非 Mach-O 文件会被
+// --deep 写 com.apple.cs.* xattr 签名——updater 的 Rust tar 纯文件解包丢 xattr,装出的
+// app 严格校验必挂("subcomponent not signed")。Resources/ 里它们只是哈希密封的资源;
+// sidecar 由 bundled node 解释执行,不靠执行位/所在目录(lib.rs 已做 Resources 回退查找)。
+const resDir = join(builtApp, 'Contents', 'Resources');
+mkdirSync(resDir, { recursive: true });
+for (const f of ['ghpaths-sim.cjs', 'ghpaths-multids.cjs']) {
+  const from = join(builtApp, 'Contents', 'MacOS', f);
+  if (existsSync(from)) {
+    renameSync(from, join(resDir, f));
+    console.log(`sidecar 挪位 → Resources/${f}（MacOS/ 只留内嵌签名的 Mach-O）`);
+  }
+}
+
+// 剥 FinderInfo(2026-09-27 固化 9-20 手工法):仓库在 iCloud 同步区,fileproviderd 会给
+// 目录秒挂 com.apple.FinderInfo——它是 strict verify 的 disallowed xattr("detritus not
+// allowed"),且会经 dmg 暂存/UDZO 带进发布物,装出即触发 Gatekeeper"已损坏"。
+execSync(`xattr -dr com.apple.FinderInfo ${JSON.stringify(builtApp)} || true`);
 console.log('codesign --deep 重签(修复 resources seal)…');
 execSync(`codesign --force --deep --sign - ${JSON.stringify(builtApp)}`, { stdio: 'inherit' });
+// 重签后严格校验门禁(2026-09-27):发版产物必须过 --deep --strict,不过即中断
+execSync(`codesign --verify --deep --strict ${JSON.stringify(builtApp)}`, { stdio: 'inherit' });
+console.log('重签后严格校验通过');
 
 // 3) 收集产物
 mkdirSync(OUT, { recursive: true });
@@ -109,6 +132,7 @@ let dmgSrc = join(STU, 'bundle', 'dmg', dmgName);
   rmSync(dmgStage, { recursive: true, force: true });
   mkdirSync(dmgStage, { recursive: true });
   execSync(`cp -R ${JSON.stringify(dmgAppSrc)} ${JSON.stringify(join(dmgStage, 'GHPaths.app'))}`);
+  execSync(`xattr -dr com.apple.FinderInfo ${JSON.stringify(join(dmgStage, 'GHPaths.app'))} || true`); // iCloud 区再挂的 FinderInfo 不能进 dmg
   execSync(`ln -s /Applications ${JSON.stringify(join(dmgStage, 'Applications'))}`);
   execSync(
     `hdiutil create -volname GHPaths -srcfolder ${JSON.stringify(dmgStage)} -ov -format UDZO ${JSON.stringify(dmgSrc)}`,
@@ -130,7 +154,8 @@ try {
   if (dmgVer !== version || !dmgArchs.includes('x86_64') || !dmgArchs.includes('arm64')) {
     throw new Error(`dmg 内容与产物不符: version=${dmgVer}(期望 ${version}) archs=${dmgArchs}`);
   }
-  console.log(`dmg 内容确认: ${dmgVer} ${dmgArchs}`);
+  execSync(`codesign --verify --deep --strict ${dmgApp}`, { stdio: 'inherit' }); // 含 FinderInfo 污染检测
+  console.log(`dmg 内容确认: ${dmgVer} ${dmgArchs}(严格校验过)`);
 } finally {
   execSync('hdiutil detach -quiet /Volumes/GHPaths');
 }
@@ -168,6 +193,19 @@ if (!existsSync(sigSrc)) throw new Error('签名文件未生成');
 const tarName = channel === 'beta' ? 'GHPaths_beta_universal.app.tar.gz' : `GHPaths_${version}_universal.app.tar.gz`;
 copyFileSync(tarSrc, join(OUT, tarName));
 const signature = readFileSync(sigSrc, 'utf8').trim();
+
+// 解包侧严格校验门禁(2026-09-27 密封加固):模拟 updater 的 Rust tar 纯文件解包
+// (丢全部 xattr)后,codesign --deep --strict 必须仍通过——防"依赖 xattr 的签名"
+// 再次溜进载荷(此前 .cjs 在 MacOS/ 下正是这么坏的)。
+{
+  // 解包校验必须在 iCloud 树外——Documents 内 fileproviderd 会给解出目录秒挂
+  // FinderInfo,strict verify 必假阳性(2026-09-27 实测:删掉后秒被挂回)
+  const sealtmp = mkdtempSync(join(tmpdir(), 'ghpaths-sealcheck-'));
+  execSync(`tar -xzf ${JSON.stringify(join(OUT, tarName))} -C ${JSON.stringify(sealtmp)}`);
+  execSync(`codesign --verify --deep --strict ${JSON.stringify(join(sealtmp, 'GHPaths.app'))}`, { stdio: 'inherit' });
+  rmSync(sealtmp, { recursive: true, force: true });
+  console.log('解包侧严格校验通过(纯文件解包后仍满足密封)');
+}
 
 // 4) latest.json（端点文件;url 指向 Releases 固定下载名——版本无关,更新只改 json）
 const sha256 = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');

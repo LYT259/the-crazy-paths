@@ -50,15 +50,19 @@ fn spawn_backend(app: &AppHandle, which: &str) -> Result<(), String> {
 
     let dir = binaries_dir()?;
     let node = dir.join("node");
-    let script = dir.join(bundle_name);
+    // sidecar 脚本解析:dev=与可执行同目录(平铺的 target/{debug,release});
+    // 发版包在 Contents/Resources/——2026-09-27 挪出 MacOS/(MacOS/ 里的非 Mach-O
+    // 会被 codesign --deep 写 xattr 签名,updater 纯文件解包丢 xattr 后严格校验必挂;
+    // Resources/ 里只是哈希密封资源,sidecar 由 bundled node 解释执行不靠所在目录)
+    let script = [dir.join(bundle_name), dir.join("../Resources").join(bundle_name)]
+        .into_iter()
+        .find(|p| p.exists())
+        .ok_or_else(|| format!("未找到 sidecar 脚本 {}（先跑 scripts/prepare-sidecars.mjs）", bundle_name))?;
     if !node.exists() {
         return Err(format!(
             "未找到 sidecar 运行时 {}（先跑 scripts/prepare-sidecars.mjs）",
             node.display()
         ));
-    }
-    if !script.exists() {
-        return Err(format!("未找到 sidecar 脚本 {}", script.display()));
     }
 
     // 日志重定向到临时目录（GUI 进程无终端）
