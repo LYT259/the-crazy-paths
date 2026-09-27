@@ -4,6 +4,22 @@
 
 User-facing version history. Format: one `## <version> (date)` section per release; the release script takes the newest section as the in-app update note.
 
+## 0.2.3-pre.1 (2026-09-27 — beta channel)
+
+- Maintenance build of 0.2.2 for the beta channel (update-pipeline fixes included); no additional changes
+
+## 0.2.2 (2026-09-27 — stable channel)
+
+First stable-channel release of the 0.2.2 line — everything from the 0.2.2-pre previews, plus:
+
+- **Workspace six-page navigation**: the console is organized as Project → Robots → Path planning → Preflight → Perform → Review, with the fleet panel, editor, rehearsal and replay each on their own page
+- **Ten-language interface** with regional variants: Spanish (Latin America), French (Canada), Turkish, Portuguese (Brazil), Hebrew and Japanese join 简体中文 / 繁體中文 / English — auto-detected from the system (region first, then base language, English as fallback) and switchable in Settings. 繁體中文 comes as two variants — 繁體中文（台灣）and 繁體中文（香港）— each derived with its own regional glyph standard plus shared and per-region term tables; Macau (zh-MO) resolves to the Hong Kong variant. The language list shows each language in its own script, ordered A→Z by its English name; Hebrew runs a fully mirrored right-to-left layout while the field, the 3D view and the timeline keep their coordinate conventions (ADR-0028)
+- **AI agent taken off the surface**: the sidebar entry, the assistant drawer and the "AI Assistant" preferences category are hidden behind one flag (`apps/console/src/aiFeature.ts`, ADR-0027). Nothing was deleted — the implementation and its smoke coverage stay in the tree
+- **Editor/timeline pointer fix**: waypoint dragging and seek now map the pointer through the SVG's own transform instead of its bounding box, so clicks land where they look on letterboxed canvases
+- **Update pipeline hardening**: dual-channel (Stable/Beta) manifests carry all macOS platform keys; update payloads are free of AppleDouble entries; the release script verifies dmg content (version + dual arch) and enforces strict codesign validation on both the signed bundle and the extracted payload; downloads install single-flight and never auto-restart during an armed/running show
+- **Process robustness**: SIGTERM/SIGINT now shut the sidecars (simulator / multi-DS) down gracefully instead of leaving orphans squatting the ports
+- **Release integrity**: sidecar scripts moved into `Contents/Resources/` so the app carries purely embedded signatures — an updater-installed app now passes `codesign --verify --deep --strict`
+
 ## 0.2.2-pre (2026-09-24 — preview channel)
 
 - **Ten languages**: Spanish (Latin America), French (Canada), Turkish, Portuguese (Brazil), Hebrew and Japanese join 简体中文 / 繁體中文 / English — auto-detected from the system (region first, then base language, English as fallback) and switchable in Settings. 繁體中文 is now two variants — 繁體中文（台灣）and 繁體中文（香港）— each derived with its own regional glyph standard (啟動 vs 啓動, 舞臺 vs 舞台) plus a shared and a per-region term table, with Macau (zh-MO) resolving to the Hong Kong variant instead of an eleventh locale. The language list shows each language in its own script, ordered A→Z by its English name so the order never shifts when you switch; Hebrew runs a fully mirrored right-to-left layout while the field, the 3D view and the timeline keep their coordinate conventions (ADR-0028)
