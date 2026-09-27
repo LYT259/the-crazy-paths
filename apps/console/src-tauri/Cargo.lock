@@ -1113,7 +1113,7 @@ dependencies = [
 
 [[package]]
 name = "ghpaths-console"
-version = "0.2.2"
+version = "0.2.3-pre.1"
 dependencies = [
  "serde",
  "serde_json",

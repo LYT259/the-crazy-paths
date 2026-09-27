@@ -4,7 +4,7 @@
 
 **A show-control console for FRC multi-robot performances** — one Mac monitors, choreographs, and drives up to 9 roboRIO robots: a single shared show clock drives fully autonomous routines, with live poses and planned paths overlaid on the field.
 
-> Status: **v0.2.2 (Phase 0.5)**. The simulator pipeline is fully playable end-to-end; the real-robot pipeline (NT telemetry / DS control) is verified up to read-only telemetry, with enable control opening up gradually during bench testing. macOS first (universal builds — Apple Silicon & Intel); Windows/Linux platform work is in progress.
+> Status: **v0.2 pre-release (Phase 0.5)**. The simulator pipeline is fully playable end-to-end; the real-robot pipeline (NT telemetry / DS control) is verified up to read-only telemetry, with enable control opening up gradually during bench testing. macOS (Apple Silicon) first; Windows/Linux platform work is in progress.
 
 ## Features
 
@@ -15,18 +15,16 @@
 - **Show safety**: spacebar global e-stop (system-wide, works even when unfocused), dry-test lock (locks every enable path during bench work), **first-enable safety ladder** (P1 5% → P2 25% → P3 100% progressive unlock with an unlock ceremony), multi-DS watchdog, three-layer motion gating (no motor objects in code + FPGA hard gate + DS permission chain)
 - **Preflight panel**: itemized readiness checks before a show (online / at-start / battery / disk / collisions / recording)
 - **Record & replay**: full-show recording, frame-by-frame replay, two-take comparison, export to JSONL / CSV / WPILOG / show report
-- **AI agent** *(currently shipped dark — see ADR-0027)*: built-in assistant (bring your own key; OpenAI / Claude / DeepSeek / Zhipu / Kimi), multi-session threads, four permission tiers (Read only / Auto / YOLO / Full access) operating the app through a controlled tool layer — e-stop/enable/show-start are hard-coded out of reach for every tier. The UI entry points are hidden by `apps/console/src/aiFeature.ts`; the implementation stays in the tree and under the smoke gate, and flipping one constant brings it back
-- **Light/dark themes** (follow system), **ten-language UI** (简体中文 · 繁體中文（台灣）· 繁體中文（香港）· English · Español · Français · Türkçe · Português · עברית · 日本語, auto-detected and switchable in Settings; the two Traditional variants follow their own regional glyph and term standards, and Macau resolves to the Hong Kong one), in-app auto-update
+- **AI agent**: built-in assistant (bring your own key; OpenAI / Claude / DeepSeek / Zhipu / Kimi), multi-session threads, four permission tiers (Read only / Auto / YOLO / Full access) operating the app through a controlled tool layer — e-stop/enable/show-start are hard-coded out of reach for every tier
+- **Light/dark themes** (follow system), Simplified/Traditional Chinese + English UI, in-app auto-update
 
-## Install (macOS · universal)
+## Install (macOS · Apple Silicon)
 
-Two release channels: **Stable** (this page — the `latest` release) and **Beta** (rolling pre-release builds under the evergreen [`beta` tag](https://github.com/LYT259/ghpaths/releases/tag/beta); switchable in Settings → App update, applies on next launch).
-
-1. Download the `.dmg` from [Releases](https://github.com/LYT259/ghpaths/releases/latest) and drag GHPaths into **Applications**
+1. Download the `.dmg` from [Releases](https://github.com/GH-FRC/ghpaths/releases/latest) and drag GHPaths into **Applications**
 2. First launch: right-click → Open → Open again (unsigned-app path, needed once)
 3. On first connect to the simulator/robots, macOS will ask for **Local Network** permission — allow it
 
-Requirements: macOS 13+ (Apple Silicon and Intel; releases are universal builds). Windows/Linux are on the roadmap. After installing, the app keeps itself up to date silently (Settings → App update shows channel and status).
+Requirements: macOS 13+ (Apple Silicon and Intel; releases are universal builds). Windows/Linux are on the roadmap.
 
 **Uninstall**: drag GHPaths from Applications to the Trash — no system extensions, no daemons. Preferences (language/theme/fleet…) live in `~/Library/Application Support/org.gh-frc.ghpaths/` and can be deleted too.
 
@@ -61,7 +59,7 @@ Or use the packaged app: open the **Robots** page from the top nav to connect th
 | `robot/ghpaths-robot` | Robot-side code (show-clock trajectory following) |
 | `docs/` | Architecture, ADRs, DS protocol (2026 verified edition) |
 
-Development: `npm run typecheck` (workspace-wide) · `npm run regression` (24 GUI smoke suites + 5 unit groups + robot gradle) · `npm run release -- <version>` (release packaging).
+Development: `npm run typecheck` (workspace-wide) · `npm run regression` (21 GUI smokes + unit + robot gradle) · `npm run release -- <version>` (release packaging).
 
 ## License
 
