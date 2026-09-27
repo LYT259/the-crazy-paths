@@ -54,11 +54,16 @@ async function runOneRound(i) {
   const t0 = Date.now();
   // 进页面
   await page.goto('http://localhost:5173/');
-  await page.locator('h1').waitFor();
-  // 等就绪
-  for (let w = 0; w < 30; w++) {
-    const t = await page.locator('header .badge').first().textContent();
-    if (/6\/6/.test(t ?? '')) break;
+  await page.locator('.rail').waitFor();
+  // 等就绪（Workspace 六页导航:机器页一键连接 → 6 台在线 + 电池读数）
+  await page.locator('.workspace-nav .rail-btn', { hasText: '机器' }).click();
+  await page.locator('.rm-connect-all').click();
+  for (let w = 0; w < 40; w++) {
+    if (await page.locator('.robot-card[data-live="true"]').count() >= 6) break;
+    await page.waitForTimeout(500);
+  }
+  for (let w = 0; w < 20; w++) {
+    if (await page.locator('.card-batt').filter({ hasText: /V/ }).count() >= 6) break;
     await page.waitForTimeout(500);
   }
   // 内存（性能钩子——Chromium performance.memory 已弃但 headless 仍有）
@@ -67,11 +72,19 @@ async function runOneRound(i) {
     return m ? m.usedJSHeapSize / 1e6 : -1;
   }).catch(() => -1);
 
-  // 开演（部署排练:编辑器一键真实开演）
-  await page.getByRole('button', { name: '路径编辑' }).click();
+  // 开演（Workspace 六页改版:编排走「路径编排」页,部署排练入口在「开演检查」页排练面板）
+  await page.locator('.workspace-nav .rail-btn', { hasText: '路径编排' }).click();
   await page.locator('.editor-bar').waitFor();
+  await page.locator('.formation-select').selectOption('line');
+  await page.waitForTimeout(300);
+  await page.locator('.workspace-nav .rail-btn', { hasText: '开演检查' }).click();
+  await page.locator('.rehearsal-panel').waitFor();
   await page.getByRole('button', { name: /部署排练/ }).click();
   await page.locator('.badge.rec').waitFor({ timeout: 5000 });
+  // 切到「现场演控」页并固定 2D 视图——舞台 .robot-layer 只在 2D SVG 渲染
+  // （默认 3D/Stage3D 走 WebGL 无该元素;2D 亦是与历史基线同口径的采样视图）
+  await page.locator('.workspace-nav .rail-btn', { hasText: '现场演控' }).click();
+  await page.locator('.canvas-bar .seg button', { hasText: '2D' }).click();
 
   // 中场(3s)采样帧率
   await page.waitForTimeout(3000);
@@ -86,10 +99,10 @@ async function runOneRound(i) {
     requestAnimationFrame(tick);
   })).catch(() => -1);
 
-  // 时钟偏差:读一个 pose 样本的 tShowUs vs 演出时钟
+  // 时钟偏差:读 pose 样本的 tShowUs vs 演出时钟（⏱ 徽章文本）
   const clockDev = await page.evaluate(() => {
-    const badge = document.querySelector('.badge:nth-child(4)');
-    return badge ? badge.textContent : '';
+    const b = [...document.querySelectorAll('header .badge')].find((el) => (el.textContent ?? '').includes('⏱'));
+    return b ? b.textContent : '';
   }).catch(() => '');
 
   // 机器人可见数:演出中采样（结束前）
@@ -99,12 +112,12 @@ async function runOneRound(i) {
 
   // 采样:演出中断言(碰撞告警数 + 时钟徽章)
   const alerts = await page.locator('.timeline-alert').count().catch(() => 0);
-  const clockText = await page.locator('.badge:nth-child(4)').textContent().catch(() => '');
+  const clockText = await page.locator('header .badge').filter({ hasText: '⏱' }).first().textContent().catch(() => '');
   const clockOk = /⏱|演出/.test(clockText ?? '');
 
-  // 结束演出
+  // 结束演出（结束后自动回编辑器——以编辑栏复现为准）
   await page.getByRole('button', { name: '结束演出' }).click();
-  await page.waitForTimeout(500);
+  await page.locator('.editor-bar').waitFor({ timeout: 5000 });
 
   const memAfter = await page.evaluate(() => {
     const m = performance.memory;
@@ -138,6 +151,7 @@ try {
   await ctx.addInitScript(() => {
     localStorage.setItem('ghpaths.lang', 'zh-CN');
     localStorage.setItem('ghpaths.firstrun.v1', 'done');
+    localStorage.setItem('ghpaths.robots.active', '[9001,9002,9003,9004,9005,9006]');
   });
   page = await ctx.newPage();
 
