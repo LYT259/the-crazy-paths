@@ -246,27 +246,27 @@ git commit -m "docs: adopt local agent board workflow"
 - Consumes: Task 5 installer and Task 4 native protocols.
 - Produces: per-harness verified/blocked evidence; no unsupported claim of live activation.
 
-- [ ] **Step 1: Dry-run and install Kimi only**
+- [x] **Step 1: Dry-run and install Kimi only**
 
 Run `python3 "$BOARD/install_integrations.py" --dry-run --only kimi`, inspect the exact diff, then run with `--only kimi`. Confirm the backup manifest and hook target exist; do not alter PathBlender entries.
 
-- [ ] **Step 2: Verify Kimi in a real newly loaded CLI session**
+- [x] **Step 2: Verify Kimi in a real newly loaded CLI session**
 
 Use the installed Kimi CLI's actual noninteractive or interactive invocation to start a newly loaded GHPaths session. Verify owner context injection, denied unclaimed edit, allowed claimed edit, pause/resume and outside-project passthrough. A direct hook subprocess or `doctor` alone does not satisfy this step.
 
-- [ ] **Step 3: Exercise relocation and failure recovery**
+- [x] **Step 3: Exercise relocation and failure recovery**
 
 Copy a fixture repository and board to another temporary path, point a newly loaded real Kimi CLI process at it through an isolated temporary config home, and verify context plus deny/allow behavior there; never rename the main repository. Corrupt a second fixture state and verify denial without reset. Restore only fixture data, never hand-edit the live `state.json`.
 
-- [ ] **Step 4: Enable each remaining harness sequentially**
+- [x] **Step 4: Enable each remaining harness sequentially**
 
 For ChatGPT, ZCode and DeepSeek, run the corresponding `--only` install, reload/start the real client, and repeat context, deny, allow and foreign-repository checks before enabling the next. If a client cannot be driven or reloaded, leave it unenabled and record the exact blocker in `INTEGRATION.md`; do not claim full activation.
 
-- [ ] **Step 5: Run final verification and synchronize the record**
+- [x] **Step 5: Run final verification and synchronize the record**
 
 Run both private suites, core doctor, privacy checks and `npm run typecheck`; update `INTEGRATION.md` and the engineering log with separate implementation, automated-test and each live-client result. Review `git status` in both worktrees and confirm no private file is staged.
 
-- [ ] **Step 6: Commit final tracked documentation if it changed after Task 6**
+- [x] **Step 6: Commit final tracked documentation if it changed after Task 6**
 
 ```bash
 git add .gitignore docs/decisions/0029-local-multi-harness-coordination.md docs/decisions/0029-local-multi-harness-coordination.zh-CN.md docs/superpowers/plans/2026-11-13-local-agent-board.md
@@ -276,3 +276,12 @@ git commit -m "docs: record agent board verification boundaries"
 ## Completion Contract
 
 The implementation portion is complete when the private board, lifecycle, routing, diagnostics and installer pass their suites, the main-tree board is initialized, privacy rules hold, repository typecheck passes, and the tracked changes are committed on `feat/local-agent-board`. Full multi-harness activation is complete only when every target client has real-session evidence; any client that cannot be reloaded or driven remains explicitly disabled and is reported as an external verification blocker, never as done.
+
+### Execution outcome (2026-11-13/14)
+
+Implementation delivery is complete per the contract above: board 69 + installer 16 + privacy 5 tests pass, doctor is READY, repository typecheck passes, and tracked changes are committed on `feat/local-agent-board`. Full multi-harness activation is **not** complete and is not claimed:
+
+- **Kimi** — real-session verified (context injection, unclaimed-edit denial, claimed-edit allow, pause/resume retention, outside-project passthrough, relocation fixture, corrupt-state fail-closed without reset).
+- **ChatGPT (codex engine)** — real-session verified; `integration/chatgpt.json` carries `daily_use_gated: true` until the user completes the one-time codex hook-trust approval in the app (doctor renders the caveat; verification evidence unchanged).
+- **ZCode** — real-session verified via the relaunched desktop app (headless CLI blocked by a pre-existing, unrelated provider-config gap).
+- **DeepSeek** — attempted with real app sessions; hooks never activated because the required bridge plugin (`@deepseek-ai/dsh-hooks-claude-code`) is not shipped with the app and activating it needs an online plugin install that was not authorized. Install was rolled back from backups; it remains explicitly `not-installed` with the blocker and unblock path recorded in `.agent-board/INTEGRATION.md`.
