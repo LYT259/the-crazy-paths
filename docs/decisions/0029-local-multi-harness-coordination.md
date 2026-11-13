@@ -2,7 +2,7 @@
 
 # ADR-0029: Local multi-harness task coordination with staged enforcement
 
-Date: 2026-10-28 · Status: Proposed
+Date: 2026-10-28 · Status: Accepted
 
 ## Background
 

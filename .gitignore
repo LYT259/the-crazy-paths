@@ -14,6 +14,8 @@ CLAUDE.md
 AGENTS.md
 .claude/
 .claude*
+# 私有 AI 任务公告栏（ADR-0029;.gitignore 与共享 .git/info/exclude 双重排除,严禁 add -f）
+.agent-board/
 # Tauri/Rust 构建产物
 apps/console/src-tauri/target/
 apps/console/src-tauri/gen/

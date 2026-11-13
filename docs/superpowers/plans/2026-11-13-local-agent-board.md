@@ -43,25 +43,25 @@
 - Produces: `Denied`, `atomic(path, text)`, `clean_scope(value)`, `covers(held, wanted)`, `overlaps(a, b)`, `validate_state(state)`, `Board.init()`, `Board.snapshot()`, `Board.render(state)`, `Board.transaction(initialize=False)`.
 - State: `{schema: 1, tasks: [], events: [], integrations: {}}`; `state.json` is authoritative and `BOARD.md` is generated only after mutations.
 
-- [ ] **Step 1: Write failing storage and scope tests**
+- [x] **Step 1: Write failing storage and scope tests**
 
 Add `BoardTests.test_corrupt_missing_or_unknown_state_fail_closed`, `test_read_only_commands_do_not_mutate_state`, `test_scope_normalization_and_rejection`, and `test_transaction_crash_releases_os_lock`. Assert corrupt bytes remain unchanged, `snapshot()` preserves file bytes and mtimes, parent paths cover descendants, case-folded aliases collide, and `../`, absolute paths, whitespace and globs are rejected.
 
-- [ ] **Step 2: Run the tests and confirm the implementation is absent**
+- [x] **Step 2: Run the tests and confirm the implementation is absent**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: FAIL during import because `board.py` does not yet define the storage interfaces.
 
-- [ ] **Step 3: Implement the state store and scope primitives**
+- [x] **Step 3: Implement the state store and scope primitives**
 
 Implement the Interfaces above using a 2-second nonblocking `fcntl.flock` retry loop, schema validation, mode-0600 same-directory temporary writes, file and parent-directory `fsync`, and `os.replace`. `snapshot()` acquires `fcntl.LOCK_SH`, validates the state and returns a deep copy without any write; `init()` is the only command that creates missing state.
 
-- [ ] **Step 4: Run the storage tests**
+- [x] **Step 4: Run the storage tests**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: all Task 1 tests PASS; corrupt-input fixtures retain their original bytes.
 
-- [ ] **Step 5: Record a private checkpoint**
+- [x] **Step 5: Record a private checkpoint**
 
 Run the full private suite and save output under `.agent-board/test-results/task-1.txt`; do not stage or commit private files.
 
@@ -76,25 +76,25 @@ Run the full private suite and save output under `.agent-board/test-results/task
 - Actions: `add`, `drop`, `heartbeat`, `pause`, `resume`, `handoff`, `finish`, `cancel`; valid resources are `beta`, `version`, `release`, `desktop-install`, `robot-deploy`, `regression`, `private-docs`.
 - CLI: `main(argv=None)` exposes every command named in the ADR, including read-only `list`, `show` and `snapshot`.
 
-- [ ] **Step 1: Write failing lifecycle tests**
+- [x] **Step 1: Write failing lifecycle tests**
 
 Add tests for eight concurrent claims with one winner, atomic multi-scope conflict rollback, same-worktree exclusion, exact task/resource conflicts, parent/case path conflicts, wrong-owner rejection, required finish/cancel notes, and handoff accept semantics. In `test_pause_handoff_and_stale_tasks_retain_every_scope`, assert another owner cannot claim the same path, task key or worktree while the original task is paused, stale or handed off.
 
-- [ ] **Step 2: Run lifecycle tests and verify failure**
+- [x] **Step 2: Run lifecycle tests and verify failure**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: FAIL because lifecycle methods are undefined.
 
-- [ ] **Step 3: Implement lifecycle operations**
+- [x] **Step 3: Implement lifecycle operations**
 
 Implement the Interfaces above. `claim` resolves the worktree and validates all scopes before one transaction; `update` checks ownership and active status; `drop` cannot empty scopes; `resume` rechecks conflicts; `handoff` requires a different `harness:session` and note; `accept` is the only ownership transfer; closed tasks remain as audit history and no longer conflict. Add the `argparse` CLI dispatcher so each ADR command maps to exactly one Board method and read-only commands use the non-mutating read path.
 
-- [ ] **Step 4: Run the complete board suite**
+- [x] **Step 4: Run the complete board suite**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: all Task 1–2 tests PASS, including paused/handoff scope retention and one concurrent winner.
 
-- [ ] **Step 5: Record a private checkpoint**
+- [x] **Step 5: Record a private checkpoint**
 
 Save the full test output under `.agent-board/test-results/task-2.txt`; do not commit private files.
 
@@ -108,25 +108,25 @@ Save the full test output under `.agent-board/test-results/task-2.txt`; do not c
 - Produces: `file_scope(path, cwd)`, `board_command(command, owner, cwd)`, `needed(tool_name, tool_input, cwd, owner)`, `belongs(cwd)`.
 - GHPaths mappings: `npm run regression` → `resource:regression`; `npm run release` → `resource:release` + `resource:version`; version-bump scripts → `resource:version`; desktop install → `resource:desktop-install`; robot deploy → `resource:robot-deploy`; beta merge/integration commands → `resource:beta`; private-document edits → `resource:private-docs` plus their path scopes.
 
-- [ ] **Step 1: Write failing routing tests**
+- [x] **Step 1: Write failing routing tests**
 
 Test direct Edit/Write/MultiEdit paths, patch moves, read-only Git/file commands, exact board-command owner matching, foreign-repository passthrough and unknown mutators. Assert `npm run regression` needs `resource:regression`, an unrecognized write-capable shell needs `all`, `git status --short` needs no scope, and a compound command disguised as a board or read-only command is rejected.
 
-- [ ] **Step 2: Run routing tests and verify failure**
+- [x] **Step 2: Run routing tests and verify failure**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: FAIL because routing helpers are undefined.
 
-- [ ] **Step 3: Implement deterministic scope routing**
+- [x] **Step 3: Implement deterministic scope routing**
 
 Implement the Interfaces above with dedicated read-tool allowances, repository-relative path normalization, exact board-command token matching and common-directory comparison. Parse only explicitly recognized simple commands; any compound, ambiguous, unknown or write-capable shell fails closed to `all`. Private docs additionally require `resource:private-docs`.
 
-- [ ] **Step 4: Run the complete board suite**
+- [x] **Step 4: Run the complete board suite**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: all Task 1–3 tests PASS; unrelated temporary repositories remain unaffected.
 
-- [ ] **Step 5: Record a private checkpoint**
+- [x] **Step 5: Record a private checkpoint**
 
 Save output under `.agent-board/test-results/task-3.txt`; do not commit private files.
 
@@ -142,24 +142,24 @@ Save output under `.agent-board/test-results/task-3.txt`; do not commit private 
 - Produces: `hook(harness)`, `doctor(home=None)`, and launcher `hook.sh <chatgpt|zcode|deepseek|kimi>`.
 - Native events: `SessionStart`, `UserPromptSubmit`, `PreToolUse`; Kimi context uses `{message}`, other harnesses use `hookSpecificOutput.additionalContext`; denial exits 2.
 
-- [ ] **Step 1: Write failing protocol and relocation tests**
+- [x] **Step 1: Write failing protocol and relocation tests**
 
 For all four harnesses, test lifecycle context, denied unclaimed edit, allowed claimed edit, outside-project passthrough and receipt minimization. Copy the board to a second temporary repository and verify the relative launcher still works. Assert `doctor` distinguishes READY from NOT READY for a missing board, corrupt state and nonexistent configured hook target without changing state bytes.
 
-- [ ] **Step 2: Run protocol tests and verify failure**
+- [x] **Step 2: Run protocol tests and verify failure**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: FAIL because `hook`, `doctor` and `hook.sh` are absent.
 
-- [ ] **Step 3: Implement native hooks and diagnostics**
+- [x] **Step 3: Implement native hooks and diagnostics**
 
 Inject only owner identity and concise rules. On PreToolUse, call `needed` and `Board.check`; allow no-scope operations, emit minimal latest receipts and never persist prompts, arguments or file contents. Make unexpected exceptions fail closed. `doctor` reports installed/loaded/verified/stale as separate states.
 
-- [ ] **Step 4: Implement a relocatable launcher**
+- [x] **Step 4: Implement a relocatable launcher**
 
 `hook.sh` resolves its own directory and invokes `board.py` with the Python interpreter recorded by the installer; it contains no repository absolute path. Any nonzero Python result becomes exit 2 with a GHPaths-specific error.
 
-- [ ] **Step 5: Run the complete board suite and record evidence**
+- [x] **Step 5: Run the complete board suite and record evidence**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v`
 Expected: all Task 1–4 tests PASS. Save output and initial doctor output under `.agent-board/test-results/` and document verified versus unverified states in private `INTEGRATION.md`.
@@ -176,25 +176,25 @@ Expected: all Task 1–4 tests PASS. Save output and initial doctor output under
 - CLI: `install_integrations.py [--dry-run] [--home PATH] [--base PATH] [--only chatgpt|zcode|deepseek|kimi]`.
 - Preserves unrelated configuration; creates timestamped mode-0700 backups; uses DeepSeek plugin id `ghpaths-local-coordination`; updates only entries owned by this GHPaths board.
 
-- [ ] **Step 1: Write failing installer tests in temporary homes**
+- [x] **Step 1: Write failing installer tests in temporary homes**
 
 Cover dry-run zero writes, single-harness selection, idempotent rerun, preservation of foreign PathBlender entries and unrelated settings, timestamped backup manifests, Kimi TOML validity, DeepSeek plugin uniqueness and alarm on a pre-existing broken foreign hook without deleting it.
 
-- [ ] **Step 2: Run installer tests and verify failure**
+- [x] **Step 2: Run installer tests and verify failure**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_installer.py" -v`
 Expected: FAIL because the installer is absent.
 
-- [ ] **Step 3: Implement staged, backup-first installation**
+- [x] **Step 3: Implement staged, backup-first installation**
 
 Resolve the real interpreter with `sys.executable`, generate the relative launcher, and implement exact per-harness adapters. `--only` is required for a real write; an invocation without it prints the staged plan and performs no configuration write. Preserve every unrelated entry byte-for-byte where the format allows.
 
-- [ ] **Step 4: Run all private tests**
+- [x] **Step 4: Run all private tests**
 
 Run: `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_board.py" -v` and `PYTHONDONTWRITEBYTECODE=1 python3 "$BOARD/test_installer.py" -v`
 Expected: all tests PASS; no test writes to the real home directory.
 
-- [ ] **Step 5: Record the installer evidence**
+- [x] **Step 5: Record the installer evidence**
 
 Save outputs under `.agent-board/test-results/task-5-*.txt` and update private `INTEGRATION.md` with supported install versus unverified live status.
 
@@ -211,24 +211,24 @@ Save outputs under `.agent-board/test-results/task-5-*.txt` and update private `
 - Consumes: all Task 1–5 interfaces.
 - Produces: one initialized main-tree board and project rules for list-before-work, claim-before-write, heartbeat, pause/handoff, finish-with-evidence and safe worktree cleanup.
 
-- [ ] **Step 1: Add failing repository privacy assertions**
+- [x] **Step 1: Add failing repository privacy assertions**
 
 Add a private test that asserts `.agent-board/` and private documents are ignored, tracked files contain no board state, `AGENTS.md` and `CLAUDE.md` are byte-identical, and the ADR no longer says `Proposed`/`提议` after acceptance.
 
-- [ ] **Step 2: Apply tracked and private documentation changes**
+- [x] **Step 2: Apply tracked and private documentation changes**
 
 Add `.agent-board/` to `.gitignore` and the shared exclude file. Mark ADR-0029 `Accepted`/`已接受`. Document the three-record division, lifecycle, resource names, staged hook truthfulness and worktree rules in AGENTS/CLAUDE and the blueprint; log only actual completed work and evidence in today's engineering log.
 
-- [ ] **Step 3: Initialize and dogfood the main board**
+- [x] **Step 3: Initialize and dogfood the main board**
 
 Run `python3 "$BOARD/board.py" init`, then `list` and `doctor`. Claim this implementation as `task:local-agent-board` with its real scopes and worktree, and verify a second conflicting claim is denied. Finish only after all background writers have stopped.
 
-- [ ] **Step 4: Run private suites and repository checks**
+- [x] **Step 4: Run private suites and repository checks**
 
 Run both private test suites, `python3 "$BOARD/board.py" doctor`, `git check-ignore -v .agent-board/state.json`, and `npm run typecheck` in `GHPATHS_WORK`. If `node_modules` is absent, clone the existing main-tree directory with macOS `cp -c -R`; do not install dependencies.
 Expected: all private tests PASS, doctor is READY for the core board, ignore rules match, and typecheck exits 0.
 
-- [ ] **Step 5: Commit allowed tracked files**
+- [x] **Step 5: Commit allowed tracked files**
 
 ```bash
 git add .gitignore docs/decisions/0029-local-multi-harness-coordination.md docs/decisions/0029-local-multi-harness-coordination.zh-CN.md docs/superpowers/plans/2026-11-13-local-agent-board.md
