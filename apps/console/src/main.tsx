@@ -6,6 +6,7 @@ import { I18nProvider } from './i18n';
 import { hydrateTauriStore } from './appStorage';
 import { isTauriShell } from './useBackends';
 import { initTheme } from './themePref';
+import { initIconPref } from './iconPref';
 import './styles.css';
 import './workspace.css';
 
@@ -15,6 +16,9 @@ import './workspace.css';
 // 主题：渲染前先应用(§10.4-9 三态,免闪变),并持续跟随系统深浅
 document.documentElement.classList.toggle('tauri-shell', isTauriShell());
 initTheme();
+// 应用图标 Dock 磁贴:三态偏好(跟随系统/固定浅/深),渲染前先推一次,
+// 之后持续跟随——与主题同一时机初始化
+initIconPref();
 void hydrateTauriStore().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

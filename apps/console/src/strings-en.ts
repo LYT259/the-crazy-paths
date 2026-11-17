@@ -414,6 +414,8 @@ export const EN: Strings = {
   themeAuto: 'Follow system',
   themeLight: 'Light',
   themeDark: 'Dark',
+  iconSection: 'App icon',
+  iconHint: 'Switches the running app’s Dock tile; Finder and Launchpad always follow the system appearance (macOS limitation).',
 
   // 场地地图（ADR-0008 §8.8）
   fmButton: 'Field',

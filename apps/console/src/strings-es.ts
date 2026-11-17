@@ -414,6 +414,8 @@ export const ES: Strings = {
   themeAuto: 'Seguir el sistema',
   themeLight: 'Claro',
   themeDark: 'Oscuro',
+  iconSection: 'Icono de la app',
+  iconHint: 'Cambia el icono del Dock de la app en ejecución; Finder y Launchpad siempre siguen la apariencia del sistema (limitación de macOS).',
 
   // 场地地图（ADR-0008 §8.8）
   fmButton: 'Escenario',
