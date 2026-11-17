@@ -104,6 +104,11 @@ for (const f of ['ghpaths-sim.cjs', 'ghpaths-multids.cjs']) {
   }
 }
 
+// 注入浅/深双外观 AppIcon 目录（Assets.car + CFBundleIconName），让
+// Finder/启动台/Dock 图标随系统外观切换（2026-11-17）。必须在下方
+// codesign 重签之前执行，注入资源才会被密封进签名。
+execSync(`zsh ${JSON.stringify(join(ROOT, 'scripts', 'apply-dark-icon.sh'))} ${JSON.stringify(builtApp)}`, { stdio: 'inherit' });
+
 // 剥 FinderInfo(2026-09-27 固化 9-20 手工法):仓库在 iCloud 同步区,fileproviderd 会给
 // 目录秒挂 com.apple.FinderInfo——它是 strict verify 的 disallowed xattr("detritus not
 // allowed"),且会经 dmg 暂存/UDZO 带进发布物,装出即触发 Gatekeeper"已损坏"。

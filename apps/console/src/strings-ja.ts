@@ -414,6 +414,8 @@ export const JA: Strings = {
   themeAuto: 'システムに従う',
   themeLight: 'ライト',
   themeDark: 'ダーク',
+  iconSection: 'アプリアイコン',
+  iconHint: '実行中のアプリの Dock アイコンを切り替えます。Finder と Launchpad のアイコンは常にシステムの外観に従います（macOS の制限）。',
 
   // 场地地图（ADR-0008 §8.8）
   fmButton: 'フィールド',

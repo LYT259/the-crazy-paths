@@ -9,6 +9,8 @@ import { setUpdateChannel, useUpdateChannel } from './updateChannel';
 import { AiProviderSettings } from './AiProviderSettings';
 import { aiUiEnabled } from './aiFeature';
 import { setThemePref, useThemePref } from './themePref';
+import { setIconPref, useIconPref } from './iconPref';
+import { isTauriShell } from './useBackends';
 import { setDryTest, useDryTest } from './dryTest';
 import { FieldMapDialog } from './FieldMapDialog';
 import { PREFERENCE_STRINGS } from './preferences-strings';
@@ -80,6 +82,7 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
   const unit = useUnitPref();
   const updChannel = useUpdateChannel();
   const theme = useThemePref();
+  const icon = useIconPref();
   const dryTest = useDryTest();
   const [fieldPref, setFieldPrefState] = useState(readFieldPref);
   const [updState, setUpdState] = useState<'idle' | 'checking' | 'none' | 'found' | 'installing' | 'failed' | 'check-failed'>('idle');
@@ -193,6 +196,13 @@ export function Preferences({ fieldMap, open: openProp, onClose, onRequestDryTes
                   { value: 'auto', label: S.themeAuto }, { value: 'light', label: S.themeLight }, { value: 'dark', label: S.themeDark },
                 ]} />
               </SettingGroup>
+              {isTauriShell() && <SettingGroup title={S.iconSection} hint={S.iconHint}>
+                {/* 应用图标(2026-11-17):独立于界面主题;选项语义同主题三态,故复用其词条。
+                    浏览器端无 Dock 磁贴,整组只在 Tauri 壳内出现 */}
+                <ChoiceGroup label={S.iconSection} value={icon} onChange={setIconPref} options={[
+                  { value: 'auto', label: S.themeAuto }, { value: 'light', label: S.themeLight }, { value: 'dark', label: S.themeDark },
+                ]} />
+              </SettingGroup>}
             </>}
             {section === 'field' && <>
               <SettingGroup title={T.fieldCurrent}>

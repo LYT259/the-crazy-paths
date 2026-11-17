@@ -83,7 +83,7 @@ if (!existsSync(nodeOther)) {
 } else {
   execSync(`lipo -create ${JSON.stringify(join(outDir, `node-${tauriTriple}`))} ${JSON.stringify(nodeOther)} -output ${JSON.stringify(nodeUni)}`);
   assertFile(nodeUni, `node-${uniTriple}`);
-  console.log(`lipo → node-${uniTriple}（${execSync(`lipo -archs ${nodeUni}`).toString().trim()}）`);
+  console.log(`lipo → node-${uniTriple}（${execSync(`lipo -archs ${JSON.stringify(nodeUni)}`).toString().trim()}）`);
 }
 
 console.log(`sidecars 就绪：${[...cjsNames, 'node'].map((n) => `${n}-{${tauriTriple},${otherTriple},${uniTriple}}`).join(' ')}`);

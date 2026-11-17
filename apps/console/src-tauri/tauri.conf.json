@@ -43,6 +43,10 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "icons/dock/icon-day.png": "icons/icon-day.png",
+      "icons/dock/icon-night.png": "icons/icon-night.png"
+    },
     "macOS": {
       "minimumSystemVersion": "13.0",
       "infoPlist": "Info.plist"

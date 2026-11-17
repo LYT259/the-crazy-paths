@@ -414,6 +414,8 @@ export const HE: Strings = {
   themeAuto: 'לפי המערכת',
   themeLight: 'בהיר',
   themeDark: 'כהה',
+  iconSection: 'צלמית האפליקציה',
+  iconHint: 'מחליף את צלמית ה-Dock של האפליקציה הפעילה; Finder ו-Launchpad תמיד עוקבים אחר מראה המערכת (מגבלת macOS).',
 
   // 场地地图（ADR-0008 §8.8）
   fmButton: 'מגרש',

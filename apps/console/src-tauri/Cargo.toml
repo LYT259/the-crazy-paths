@@ -24,6 +24,13 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-global-shortcut = "2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Dock 图标运行时覆盖（set_dock_icon）。版本与 tauri 在 macOS 上已带出的
+# lockfile 传递依赖一致——直接声明不再引入新下载；MIT/Apache-2.0 双许可。
+objc2 = "=0.6.4"
+objc2-app-kit = { version = "=0.3.2", features = ["NSApplication", "NSImage"] }
+objc2-foundation = { version = "=0.3.2", features = ["NSString"] }
+
 [profile.release]
 # ad-hoc 签名保留（ADR-0007 v2 红线：禁止剥离签名配置）
 strip = false

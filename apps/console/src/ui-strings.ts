@@ -421,6 +421,8 @@ export const S = {
   themeAuto: '跟随系统',
   themeLight: '浅色',
   themeDark: '深色',
+  iconSection: '应用图标',
+  iconHint: '切换运行中应用的 Dock 图标；Finder 与启动台图标始终跟随系统外观（macOS 限制）。',
 
   // 场地地图（ADR-0008 §8.8）
   fmButton: '场地',

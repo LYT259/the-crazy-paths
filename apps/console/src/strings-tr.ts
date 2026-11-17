@@ -414,6 +414,8 @@ export const TR: Strings = {
   themeAuto: 'Sistemle eşleş',
   themeLight: 'Açık',
   themeDark: 'Koyu',
+  iconSection: 'Uygulama simgesi',
+  iconHint: 'Çalışan uygulamanın Dock simgesini değiştirir; Finder ve Launchpad her zaman sistem görünümünü izler (macOS kısıtlaması).',
 
   // 场地地图（ADR-0008 §8.8）
   fmButton: 'Saha',

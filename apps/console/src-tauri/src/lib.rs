@@ -274,6 +274,57 @@ struct BackendStatus {
 /// GHPaths 演控台 Tauri 壳。
 /// 首个里程碑（ADR-0007 v2）：窗口壳 + ad-hoc 签名 + 本地网络权限声明。
 /// 本里程碑：sidecar 进程管理（sim / multi-DS 收进 .app,双击全搞定）;updater 属后续。
+/// Dock 图标运行时覆盖（2026-11-17，应用图标三态偏好 iconPref.ts）。
+/// 网页侧把 (dark) 传进来,这里只从固定白名单取 bundled 资源名——不接受
+/// 调用方路径;固定浅/深由网页侧直接传对应值,'auto' 由网页侧跟随系统
+/// 外观每次翻转重推,所以本命令无需感知系统状态。缺文件或非 macOS
+/// 主机静默 no-op——bundle 的 Assets.car(AppIcon.icon 浅/深目录)兜底。
+fn dock_icon_resource(dark: bool) -> &'static str {
+    if dark { "icon-night.png" } else { "icon-day.png" }
+}
+
+#[tauri::command]
+fn set_dock_icon(app: AppHandle, dark: bool) -> Result<(), String> {
+    let name = dock_icon_resource(dark);
+    #[cfg(target_os = "macos")]
+    {
+        let path = app
+            .path()
+            .resource_dir()
+            .map_err(|e| e.to_string())?
+            .join("icons")
+            .join(name);
+        if !path.is_file() {
+            return Ok(());
+        }
+        app.run_on_main_thread(move || apply_dock_icon(&path))
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, name);
+    Ok(())
+}
+
+/// AppKit 调用必须留在主线程;marker 证明在场并携带 alloc
+/// （objc2 0.6 把分配绑在 main-thread marker 上——与 PathBlender 同版实测组合）。
+#[cfg(target_os = "macos")]
+fn apply_dock_icon(path: &std::path::Path) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::NSString;
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let ns_path = NSString::from_str(&path.to_string_lossy());
+    let allocated = mtm.alloc::<NSImage>();
+    let image = NSImage::initWithContentsOfFile(allocated, &ns_path);
+    if let Some(image) = image {
+        unsafe {
+            NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&image));
+        }
+    }
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .on_menu_event(|app, event| {
@@ -408,7 +459,8 @@ pub fn run() {
             backend_status,
             updater_check_channel,
             updater_install_channel,
-            env_flag
+            env_flag,
+            set_dock_icon
         ])
         .build(tauri::generate_context!())
         .expect("GHPaths 演控台启动失败");
